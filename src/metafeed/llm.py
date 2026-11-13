@@ -57,8 +57,8 @@ def cost_usd(
 
 
 def estimate_tokens(text: str) -> int:
-    """Conservative: about one token per two characters, so the guard overestimates."""
-    return max(1, len(text) // 2)
+    """Upper bound: UTF-8 bytes. A byte-level tokenizer never makes more tokens than bytes."""
+    return max(1, len(text.encode("utf-8")))
 
 
 class OpenAICompatibleLLM:
@@ -265,9 +265,10 @@ class BudgetedLLM:
                     continue
                 raise
             except LLMError as exc:
+                self.budget.add(est)  # the gateway may have billed it: count the estimate
                 self._record(**meta, model=self.model, ok=False, error=str(exc), attempt=attempt)
                 raise
-            self.budget.add(result.cost_usd)
+            self.budget.add(max(result.cost_usd, 0.0))
             self._record(
                 **meta,
                 model=result.model,
@@ -278,6 +279,7 @@ class BudgetedLLM:
                 cost_usd=result.cost_usd,
                 cost_source=result.cost_source,
                 estimated_usd=est,
+                over_estimate=result.cost_usd > est,  # the prices in the config are too low
                 latency_ms=result.latency_ms,
             )
             return result

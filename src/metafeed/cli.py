@@ -186,6 +186,13 @@ def status(limit: int = typer.Option(5, "--limit")) -> None:
         typer.echo(
             f"FAILING {src['_id']} fails={src['fail_count']} last_error={src.get('last_error')}"
         )
+    for ps in db.project_sources.find({"kind": "item", "fail_count": {"$gt": 0}}):
+        typer.echo(
+            f"FAILING ARTICLE {ps['_id']} fails={ps['fail_count']} last_error={ps.get('last_error')}"
+        )
+    over = db.llm_calls.count_documents({"over_estimate": True})
+    if over:
+        typer.echo(f"WARNING {over} LLM calls cost more than the guard estimated: raise the prices")
 
 
 @catalog_app.command("load")

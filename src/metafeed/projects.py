@@ -217,7 +217,7 @@ def react(db: Database, project_id: str, cluster_id: str, kind: str, now: dateti
         raise ProjectError(f"unknown story {cluster_id!r}")
     rep = db.items.find_one({"_id": cluster["rep_item_id"]})
     db.reactions.update_one(
-        {"_id": f"{project['user_id']}:{project_id}:{cluster_id}"},
+        {"_id": f"{project_id}:{cluster_id}"},
         {
             "$set": {
                 "user_id": project["user_id"],

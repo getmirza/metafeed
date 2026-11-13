@@ -22,6 +22,7 @@ from metafeed.text import item_id
 RETRYABLE_STATUS = {429, 500, 502, 503, 504}
 MAX_BACKOFF_STEPS = 4
 MAX_FAIL_BACKOFF_FACTOR = 2**MAX_BACKOFF_STEPS
+MAX_ITEM_ATTEMPTS = 3  # a single article that failed this often is not fetched again
 
 
 class FetchError(Exception):
@@ -231,9 +232,12 @@ def fetch_single_items(db: Database, fetcher: Fetcher, now: datetime, trace_id: 
 
     A failure is recorded on the project source (and retried next run); it never stops the stage.
     """
-    counts = {"items_due": 0, "items_ok": 0, "items_failed": 0}
+    counts = {"items_due": 0, "items_ok": 0, "items_failed": 0, "items_given_up": 0}
     for ps in list(db.project_sources.find({"kind": "item"})):
         if db.items.count_documents({"_id": ps["item_id"]}, limit=1):
+            continue
+        if ps.get("fail_count", 0) >= MAX_ITEM_ATTEMPTS:
+            counts["items_given_up"] += 1  # visible on the source record and in `metafeed status`
             continue
         counts["items_due"] += 1
         try:
@@ -241,10 +245,14 @@ def fetch_single_items(db: Database, fetcher: Fetcher, now: datetime, trace_id: 
             store_items(db, {"_id": f"page:{urlsplit(ps['url']).netloc}"}, [raw], now)
         except Exception as exc:  # noqa: BLE001  per-item isolation
             message = (str(exc) if isinstance(exc, FetchError) else type(exc).__name__)[:300]
-            db.project_sources.update_one({"_id": ps["_id"]}, {"$set": {"last_error": message}})
+            db.project_sources.update_one(
+                {"_id": ps["_id"]}, {"$set": {"last_error": message}, "$inc": {"fail_count": 1}}
+            )
             counts["items_failed"] += 1
             log_event(trace_id, "fetch", "item_failed", project_source_id=ps["_id"], error=message)
             continue
-        db.project_sources.update_one({"_id": ps["_id"]}, {"$set": {"last_error": None}})
+        db.project_sources.update_one(
+            {"_id": ps["_id"]}, {"$set": {"last_error": None, "fail_count": 0}}
+        )
         counts["items_ok"] += 1
     return counts

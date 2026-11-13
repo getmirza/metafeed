@@ -12,11 +12,12 @@ UA = "metafeed-test/0.1"
 NOW = datetime(2026, 11, 12, 6, 0, tzinfo=UTC)
 
 
-def rss(items: list[tuple[str, str, str]]) -> bytes:
-    """items: (title, link, description). Published at NOW."""
+def rss(items: list[tuple[str, str, str]], published=None) -> bytes:
+    """items: (title, link, description). Published at `published` (default NOW)."""
+    when = format_datetime(published or NOW)
     body = "".join(
         f"<item><title>{t}</title><link>{link}</link><description>{d}</description>"
-        f"<pubDate>{format_datetime(NOW)}</pubDate></item>"
+        f"<pubDate>{when}</pubDate></item>"
         for t, link, d in items
     )
     return (

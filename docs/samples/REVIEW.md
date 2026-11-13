@@ -3,7 +3,7 @@
 Reviewer: the implementing agent (one reviewer, not the owner). Treat the counts below as a first
 estimate. The owner's own judgment is still needed.
 
-Run: `run-6b61c2efdfda` on `uln`, dev stack `metafeed-dev`. Model `cl/deepseek/deepseek-v4-flash`
+Run: `run-5a8639b49693` on `uln`, dev stack `metafeed-dev`. Model `cl/deepseek/deepseek-v4-flash`
 through the Mirza AI gateway (reasoning off). Feeds from 19 catalog RSS sources fetched at
 02:53 UTC. Window 36 hours, judge allowance 30 stories per project per day, feed cap 15, at most
 5 suggestions from outside the project.
@@ -11,18 +11,20 @@ through the Mirza AI gateway (reasoning off). Feeds from 19 catalog RSS sources 
 "Good" means on topic and worth the reader's time. "Weak" means related but low value or a
 repeat. "Wrong" means off topic.
 
-## iran-economy-fx: 8 items (4 from outside), 4 good, 4 weak, 0 wrong
+## iran-economy-fx: 6 items (2 from outside), 3 good, 3 weak, 0 wrong
 
 | # | Item | Verdict |
 |---|---|---|
 | 1 | قیمت یوان چین، دلار، یورو و انواع ارزها امروز | good: the daily FX rate list |
 | 2 | قیمت طلا و سکه امروز پنجشنبه / کاهش قیمت سکه | good (the first gold item) |
-| 3 | قیمت دلار استرالیا، امروز پنجشنبه (outside) | weak: a routine price line for a minor currency |
-| 4 | قیمت طلا امروز ۲۱ آبان … هر گرم طلای ۱۸عیار | weak: the same gold price story as #2, from another source |
-| 5 | قیمت دلار کانادا، امروز پنجشنبه (outside) | weak: a routine price line, like #3 |
-| 6 | پیمان‌پاک: ایران می‌توانست سالانه ۱۰ میلیارد دلار از تجارت غلات … (outside) | good, but at the edge of the topic (trade, not FX) |
-| 7 | قیمت طلا ۱۸ عیار امروز پنجشنبه / افزایش قیمت طلا | weak: the third gold price story of the day |
-| 8 | بانکداری ایران ۳۰ سال عقب‌تر از جهان … (outside) | good: banking, inflation, central bank |
+| 3 | قیمت طلا امروز ۲۱ آبان … هر گرم طلای ۱۸عیار | weak: the same gold price story as #2, from another source |
+| 4 | قیمت دلار کانادا، امروز پنجشنبه (outside) | weak: a routine price line for a minor currency |
+| 5 | قیمت طلا ۱۸ عیار امروز پنجشنبه / افزایش قیمت طلا | weak: the third gold price story of the day |
+| 6 | بانکداری ایران ۳۰ سال عقب‌تر از جهان … (outside) | good: banking, inflation, central bank |
+
+An earlier run of the same code base on the same morning (before the review fixes) also picked
+«قیمت دلار استرالیا» (weak) and an interview on grain trade revenue (good, at the edge of the
+topic). The judge's answers vary a little between runs, and the 36-hour window moves.
 
 ## ai-language-models: 9 items (1 from outside), 7 good, 2 weak, 0 wrong
 
@@ -58,10 +60,10 @@ The two runs are on different days, so the content differs. Compare the rates, n
 
 | Project | Keyword-only: items / on topic | Real LLM: items / good / weak / wrong |
 |---|---|---|
-| iran-economy-fx | 15 / about 3 (crypto, cars, games, Nvidia, G7 politics made up the rest) | 8 / 4 / 4 / 0 |
+| iran-economy-fx | 15 / about 3 (crypto, cars, games, Nvidia, G7 politics made up the rest) | 6 / 3 / 3 / 0 |
 | ai-language-models | 15 / about 12 (with Telegram duplicates) | 9 / 7 / 2 / 0 |
 | cognitive-science | 14 / about 1 (religion, recipes, architecture made up the rest) | 2 / 2 / 0 / 0 |
-| Total | 44 / about 16 (36%) | 19 / 13 good (68%) / 6 weak / 0 wrong |
+| Total | 44 / about 16 (36%) | 17 / 12 good (71%) / 5 weak / 0 wrong |
 
 Other changes you can see in the files:
 - Summaries are real Persian summaries in 1 to 3 sentences, not the first lines of the source.
@@ -75,7 +77,7 @@ Other changes you can see in the files:
    because the numbers and wording differ. Dedupe (MinHash, Jaccard 0.5) only catches rewrites
    of the same text. Next step: group the same story by a title and entity check, or ask the
    judge to compare against today's earlier picks.
-2. **Routine price lines take space.** AUD and CAD prices are on topic but low value. A
+2. **Routine price lines take space.** Daily prices of minor currencies (CAD here) are on topic but low value. A
    reader's rejections teach the judge this over time (rejected titles go into the judge prompt).
    A default rule against routine price lists is a product decision for the owner.
 3. **Thin feeds for low-volume topics.** A 36-hour window is short for sources that publish once

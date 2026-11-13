@@ -109,6 +109,7 @@ def refresh_cluster(db: Database, cluster_id: str) -> None:
             "$set": {
                 "title": display_text(first["title"]),
                 "rep_item_id": first["_id"],
+                "rep_source_id": first["source_id"],
                 "rep_text": rep_text[:SUMMARY_TEXT_CHARS],
                 "rep_text_norm": normalize_text(rep_text)[:JUDGE_TEXT_CHARS],
                 "member_ids": [m["_id"] for m in members],
@@ -322,17 +323,36 @@ def judge_prompt(project: dict, cluster: dict, terms: list[str], taste: Taste) -
 
 
 def shown_before(db: Database, project_id: str, day: str) -> set[str]:
+    """Stories this project's feed showed on an earlier day (kept even if later dropped)."""
     return set(
-        db.feed_entries.distinct("cluster_id", {"project_id": project_id, "day": {"$lt": day}})
+        db.shown.distinct("cluster_id", {"project_id": project_id, "first_day": {"$lt": day}})
     )
 
 
-def _origin(cluster: dict, origins: dict[str, str]) -> str | None:
+def _rep_source(db: Database, cluster: dict) -> str | None:
+    if cluster.get("rep_source_id"):
+        return cluster["rep_source_id"]
+    rep = db.items.find_one({"_id": cluster.get("rep_item_id")}, {"source_id": 1})
+    return rep["source_id"] if rep else None
+
+
+def _origin(db: Database, cluster: dict, origins: dict[str, str]) -> str | None:
+    """How this project may read the story, or None when it may not.
+
+    The story's title, text and summary come from its lead item, so the lead item's feed must be
+    readable too; otherwise a private feed's item could reach another project through a cluster.
+    """
+    if _rep_source(db, cluster) not in origins:
+        return None
     kinds = {origins.get(sid) for sid in cluster.get("source_ids", [])} - {None}
     for kind in ("own", "catalog", "public_project"):
         if kind in kinds:
             return kind
     return None
+
+
+def _readable_links(cluster: dict, origins: dict[str, str]) -> list[dict]:
+    return [link for link in cluster.get("links", []) if link["source_id"] in origins]
 
 
 def _near_repeat(cluster: dict, db: Database, signatures: list) -> bool:
@@ -360,8 +380,10 @@ def match_stage(
     origins = source_origins(db, project)
     day = day_key(now)
     excluded = taste.reacted_cluster_ids | shown_before(db, pid, day)
-    # judge at most top_n stories per project per day, so a re-run on the same day costs nothing
-    allowance = max(0, top_n - db.judgments.count_documents({"project_id": pid, "day": day}))
+    # at most top_n judge calls per project per day, counted per call (re-judging after a reaction
+    # counts too), so re-runs on the same day cannot keep paying
+    usage = db.judge_usage.find_one({"_id": f"{pid}:{day}"}) or {}
+    allowance = max(0, top_n - usage.get("calls", 0))
     current = {
         j["cluster_id"]
         for j in db.judgments.find({"project_id": pid, "taste_version": taste.version})
@@ -381,7 +403,7 @@ def match_stage(
     candidates = []
     for cluster in db.clusters.find({"fresh_at": {"$gte": window_start}}):
         counts["window"] += 1
-        origin = _origin(cluster, origins)
+        origin = _origin(db, cluster, origins)
         if origin is None:
             continue
         if cluster["_id"] in excluded:
@@ -400,12 +422,19 @@ def match_stage(
     candidates.sort(key=lambda c: (-c[0], c[1]["_id"]))
     counts["candidates"] = len(candidates)
     consecutive_errors = 0
+    attempts = 0
     for _score, cluster, origin in candidates:
-        if counts["judged"] >= allowance:
+        if attempts >= allowance:
             break
         if _near_repeat(cluster, db, taste.reacted_signatures):
             counts["near_repeat"] += 1
             continue
+        attempts += 1
+        db.judge_usage.update_one(
+            {"_id": f"{pid}:{day}"},
+            {"$inc": {"calls": 1}, "$set": {"project_id": pid, "day": day}},
+            upsert=True,
+        )
         try:
             result = llm.complete(
                 judge_prompt(project, cluster, terms, taste),
@@ -472,8 +501,11 @@ def selected_clusters(
     window_hours: int,
     outside_max: int,
     excluded: set[str],
-) -> list[tuple[dict, dict]]:
-    """Today's picks: relevant judgments, best first, outside suggestions limited to `outside_max`."""
+    origins: dict[str, str],
+) -> list[tuple[dict, dict, str]]:
+    """Today's picks as (judgment, cluster, origin): relevant judgments, best first, outside
+    suggestions limited to `outside_max`. Readability is checked again here, so a feed that turned
+    private since the judgment no longer leaks."""
     window_start = now - timedelta(hours=window_hours)
     judgments = [
         j
@@ -497,19 +529,32 @@ def selected_clusters(
     )
     chosen, outside = [], 0
     for j, c in ranked:
-        if j.get("origin") != "own":
+        if len(chosen) >= cap:
+            break
+        origin = _origin(db, c, origins)
+        if origin is None:
+            continue
+        if origin != "own":
             if outside >= outside_max:
                 continue
             outside += 1
-        chosen.append((j, c))
-        if len(chosen) >= cap:
-            break
+        chosen.append((j, c, origin))
     return chosen
 
 
 def _excluded_for_selection(db: Database, project_id: str, day: str) -> set[str]:
     reacted = set(db.reactions.distinct("cluster_id", {"project_id": project_id}))
     return reacted | shown_before(db, project_id, day)
+
+
+def _todays_reacted(db: Database, project_id: str, day: str) -> dict[str, str]:
+    """Entries in today's feed that the user already reacted to: they keep their place."""
+    reacted = {r["cluster_id"]: r["kind"] for r in db.reactions.find({"project_id": project_id})}
+    return {
+        e["cluster_id"]: reacted[e["cluster_id"]]
+        for e in db.feed_entries.find({"project_id": project_id, "day": day})
+        if e["cluster_id"] in reacted
+    }
 
 
 def clean_summary(text: str) -> str:
@@ -528,9 +573,13 @@ def summarize_stage(
     trace_id: str | None = None,
 ) -> dict:
     counts = {"selected": 0, "summarized": 0, "cached": 0, "errors": 0}
-    excluded = _excluded_for_selection(db, project["_id"], day_key(now))
-    picks = selected_clusters(db, project["_id"], now, cap, window_hours, outside_max, excluded)
-    for _j, cluster in picks:
+    pid, day = project["_id"], day_key(now)
+    room = max(0, cap - len(_todays_reacted(db, pid, day)))  # same room as assemble
+    excluded = _excluded_for_selection(db, pid, day)
+    origins = source_origins(db, project)
+    picks = selected_clusters(db, pid, now, room, window_hours, outside_max, excluded, origins)
+    consecutive_errors = 0
+    for _j, cluster, _origin_kind in picks:
         counts["selected"] += 1
         if cluster.get("summary"):
             counts["cached"] += 1
@@ -549,12 +598,20 @@ def summarize_stage(
             raise
         except LLMError as exc:
             counts["errors"] += 1
+            consecutive_errors += 1
             log_event(trace_id, "summarize", "llm_error", cluster_id=cluster["_id"], error=str(exc))
+            if consecutive_errors >= MAX_CONSECUTIVE_LLM_ERRORS:
+                raise
             continue
         summary = clean_summary(result.text)
         if not summary:
             counts["errors"] += 1
+            consecutive_errors += 1
+            log_event(trace_id, "summarize", "empty_summary", cluster_id=cluster["_id"])
+            if consecutive_errors >= MAX_CONSECUTIVE_LLM_ERRORS:
+                raise LLMError("summaries keep coming back empty")
             continue
+        consecutive_errors = 0
         db.clusters.update_one(
             {"_id": cluster["_id"]}, {"$set": {"summary": summary, "summary_model": result.model}}
         )
@@ -575,25 +632,23 @@ def assemble_stage(
     """Write today's finite feed. Entries the user already reacted to today stay, marked."""
     pid = project["_id"]
     day = day_key(now)
-    reacted = {r["cluster_id"]: r["kind"] for r in db.reactions.find({"project_id": pid})}
-    kept_reacted = [
-        e["cluster_id"]
-        for e in db.feed_entries.find({"project_id": pid, "day": day})
-        if e["cluster_id"] in reacted
-    ]
+    reacted = _todays_reacted(db, pid, day)
+    kept_reacted = list(reacted)
     for cid in kept_reacted:
         db.feed_entries.update_one(
             {"_id": f"{pid}:{day}:{cid}"}, {"$set": {"reaction": reacted[cid], "updated_at": now}}
         )
     room = max(0, cap - len(kept_reacted))
     excluded = _excluded_for_selection(db, pid, day)
+    origins = source_origins(db, project)
     chosen = [
-        (j, c)
-        for j, c in selected_clusters(db, pid, now, cap, window_hours, outside_max, excluded)
+        (j, c, o)
+        for j, c, o in selected_clusters(
+            db, pid, now, room, window_hours, outside_max, excluded, origins
+        )
         if c.get("summary")
-    ][:room]
-    for j, cluster in chosen:
-        origin = j.get("origin", "own")
+    ]
+    for j, cluster, origin in chosen:
         db.feed_entries.update_one(
             {"_id": f"{pid}:{day}:{cluster['_id']}"},
             {
@@ -609,7 +664,7 @@ def assemble_stage(
                     "summary": cluster["summary"],
                     "summary_model": cluster.get("summary_model"),
                     "judge_model": j.get("model"),
-                    "links": cluster.get("links", []),
+                    "links": _readable_links(cluster, origins),
                     "fresh_at": cluster.get("fresh_at"),
                     "reaction": None,
                     "updated_at": now,
@@ -618,11 +673,16 @@ def assemble_stage(
             },
             upsert=True,
         )
-    keep = {c["_id"] for _j, c in chosen} | set(kept_reacted)
+        db.shown.update_one(
+            {"_id": f"{pid}:{cluster['_id']}"},
+            {"$setOnInsert": {"project_id": pid, "cluster_id": cluster["_id"], "first_day": day}},
+            upsert=True,
+        )
+    keep = {c["_id"] for _j, c, _o in chosen} | set(kept_reacted)
     db.feed_entries.delete_many({"project_id": pid, "day": day, "cluster_id": {"$nin": list(keep)}})
     return {
         "entries": len(keep),
-        "outside": sum(1 for j, _c in chosen if j.get("origin") != "own"),
+        "outside": sum(1 for _j, _c, o in chosen if o != "own"),
         "day": day,
     }
 
@@ -689,6 +749,20 @@ def run_project_stages(db, llm, project, now, settings, trace_id: str, stages: d
         if status == "budget_stop":
             stop = True
     return statuses
+
+
+ERROR_COUNTS = ("errors", "parse_errors", "llm_errors")
+
+
+def _counted_errors(stages: dict) -> int:
+    """Errors a stage survived (it still reports ok): they make the run "partial", not silent."""
+    total = 0
+    for per_project in stages.values():
+        for record in per_project.values() if isinstance(per_project, dict) else []:
+            if isinstance(record, dict):
+                counts = record.get("counts") or {}
+                total += sum(int(counts.get(k, 0)) for k in ERROR_COUNTS)
+    return total
 
 
 def run_pipeline(
@@ -758,7 +832,12 @@ def run_pipeline(
 
     source_failures = stages.get("fetch", {}).get("counts", {}).get("sources_failed", 0)
     item_failures = stages.get("fetch_items", {}).get("counts", {}).get("items_failed", 0)
-    if all(s == "ok" for s in statuses) and not source_failures and not item_failures:
+    if (
+        all(s == "ok" for s in statuses)
+        and not source_failures
+        and not item_failures
+        and not _counted_errors(stages)
+    ):
         status = "ok"
     elif "ok" in statuses or "budget_stop" in statuses:
         status = "partial"

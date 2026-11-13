@@ -6,7 +6,7 @@ from metafeed.stages import JudgeParseError, parse_judgment
 
 def test_budget_never_exceeds_cap_and_refuses_before_calling():
     inner = FakeLLM(price_in_per_mtok=10.0, price_out_per_mtok=10.0)
-    llm = BudgetedLLM(inner, Budget(0.02))
+    llm = BudgetedLLM(inner, Budget(0.05))
     prompt = "x" * 2000
     successes = 0
     with pytest.raises(BudgetExceeded):
@@ -93,7 +93,7 @@ def test_retry_is_refused_when_the_budget_cannot_cover_it():
 
     client, seen = _gateway([(503, {})])
     inner = OpenAICompatibleLLM("http://gw/v1", "k", "m", 1000.0, 1000.0, client=client)
-    est = (1 * 1000.0 + 20 * 1000.0) / 1_000_000  # "hi" estimates to 1 prompt token
+    est = (2 * 1000.0 + 20 * 1000.0) / 1_000_000  # "hi" is 2 bytes, so 2 prompt tokens at most
     llm = BudgetedLLM(inner, Budget(est * 1.5), sleep=lambda _s: None)
     with pytest.raises(BudgetExceeded):
         llm.complete("hi", max_output_tokens=20)

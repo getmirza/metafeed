@@ -25,11 +25,20 @@ def ensure_indexes(db: Database) -> None:
     db.projects.create_index([("user_id", ASCENDING)])
     db.project_sources.create_index([("project_id", ASCENDING), ("url", ASCENDING)], unique=True)
     db.project_sources.create_index([("source_id", ASCENDING)])
-    db.reactions.create_index([("project_id", ASCENDING), ("cluster_id", ASCENDING)], unique=True)
-    db.judgments.create_index([("project_id", ASCENDING), ("cluster_id", ASCENDING)], unique=True)
-    db.feed_entries.create_index(
-        [("project_id", ASCENDING), ("day", ASCENDING), ("cluster_id", ASCENDING)], unique=True
+    # partial: a step-1 database still holds profile-keyed documents until `migrate-profiles`
+    has_project = {"partialFilterExpression": {"project_id": {"$exists": True}}}
+    db.reactions.create_index(
+        [("project_id", ASCENDING), ("cluster_id", ASCENDING)], unique=True, **has_project
     )
+    db.judgments.create_index(
+        [("project_id", ASCENDING), ("cluster_id", ASCENDING)], unique=True, **has_project
+    )
+    db.feed_entries.create_index(
+        [("project_id", ASCENDING), ("day", ASCENDING), ("cluster_id", ASCENDING)],
+        unique=True,
+        **has_project,
+    )
+    db.shown.create_index([("project_id", ASCENDING), ("first_day", ASCENDING)])
     db.llm_calls.create_index([("trace_id", ASCENDING)])
     db.jobs.create_index([("started_at", ASCENDING)])
 

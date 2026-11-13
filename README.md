@@ -86,10 +86,10 @@ docker compose -p metafeed-dev run --rm app sh -c 'ruff check --no-cache src tes
 | `METAFEED_LLM_BASE_URL`, `METAFEED_LLM_API_KEY`, `METAFEED_LLM_MODEL` | unset, unset, `cheap-model` | OpenAI-compatible gateway. Unset URL or key means the built-in fake LLM; the job record names the model. |
 | `METAFEED_LLM_REASONING_EFFORT` | unset | Sent as `reasoning_effort` when set (for example `none`) |
 | `METAFEED_LLM_PRICE_IN_PER_MTOK`, `METAFEED_LLM_PRICE_OUT_PER_MTOK` | `0`, `0` | USD per million tokens for the budget guard. Must be positive with a real LLM, or the run refuses to start. Use upper bounds. |
-| `METAFEED_RUN_BUDGET_USD` | `0.20` | Hard cap per run. Each call (and each retry) is refused before it is sent when its estimate would pass the cap. A failed attempt counts its estimate as spent. |
+| `METAFEED_RUN_BUDGET_USD` | `0.20` | Hard cap per run. Each call (and each retry) is refused before it is sent when spent + its estimate would pass the cap. The estimate is an upper bound (prompt UTF-8 bytes and the full output cap at the configured prices). A failed attempt counts its estimate as spent; a success counts the gateway-reported cost. Calls that cost more than estimated are flagged (`over_estimate`) and `metafeed status` warns. |
 | `METAFEED_REFRESH_MINUTES` | `360` | Feed refresh interval; doubles per consecutive failure (max x16) |
 | `METAFEED_WORKER_INTERVAL_HOURS` | `6` | Worker cycle |
-| `METAFEED_JUDGE_TOP_N`, `METAFEED_FEED_CAP`, `METAFEED_WINDOW_HOURS` | `30`, `15`, `36` | Judged stories per project per day; feed size; "new" window |
+| `METAFEED_JUDGE_TOP_N`, `METAFEED_FEED_CAP`, `METAFEED_WINDOW_HOURS` | `30`, `15`, `36` | Judge calls per project per day (re-judging after a reaction counts); feed size; "new" window |
 | `METAFEED_OUTSIDE_MAX` | `5` | Most outside suggestions in one day's feed |
 | `METAFEED_FETCH_CATALOG` | `1` | Also fetch enabled catalog feeds (so outside suggestions exist) |
 | `METAFEED_DEDUPE_THRESHOLD` | `0.5` | MinHash Jaccard threshold for the same story |
@@ -103,7 +103,8 @@ add|reject), `sources` (fetch registry: one per feed URL; catalog feeds have `ca
 `items` (unique by canonical URL), `clusters` (one story; cached `summary`; `rep_text` keeps
 half-spaces for people and the LLM, `rep_text_norm` is the matching key only), `judgments` (per
 project and story, with `taste_version`, `origin`, `day`), `feed_entries` (per project, day and
-story; `outside`, `origin`, `reaction`), `llm_calls` (one per attempt: trace id, stage, project,
+story; `outside`, `origin`, `reaction`), `shown` (first day each story reached a project's feed;
+it never returns after that), `judge_usage` (judge calls per project and day), `llm_calls` (one per attempt: trace id, stage, project,
 story, model, tokens, cost, cost source, latency; never prompt text), `jobs` (per run: per-stage
 status, counts, errors, duration, calls, spend), `locks` (one run at a time).
 
@@ -112,4 +113,8 @@ status, counts, errors, duration, calls, spend), `locks` (one run at a time).
 - Catalog feeds are RSS only. Each has a `terms_note`; the owner must confirm terms.
 - robots.txt is read per host (RFC 9309: 4xx means no restrictions, 5xx blocks fetching) and
   `Crawl-delay` is honoured. Disallowed sources are recorded as failures and not fetched.
-- A failing source or article never stops the run; its failure is on the source record.
+- A failing source or article never stops the run; its failure is on the source record. A single
+  article that failed 3 times is not fetched again (`metafeed status` lists it).
+- A story is shown to a project only when its lead item's feed is readable by that project, and
+  links from feeds the project may not read are removed. Readability is checked again at
+  assembly, so a feed that turns private stops reaching others at once.
