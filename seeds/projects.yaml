@@ -1,0 +1,24 @@
+# Sample user and projects for testing (not real users). Migrated from the step-1 sample profiles.
+# A project is a topic plus the sources the user put in. catalog_sources picks feeds from catalog.yaml.
+users:
+  - id: sample-user
+    name: "Sample user"
+projects:
+  - id: ai-language-models
+    user_id: sample-user
+    title: "هوش مصنوعی و مدل‌های زبانی"
+    topic: "هوش مصنوعی و مدل‌های زبانی: مدل‌های تازه، پژوهش، ابزارها و اثرشان بر کار"
+    visibility: public
+    catalog_sources: [arxiv-cs-cl, zoomit-rss, digiato-rss]
+  - id: iran-economy-fx
+    user_id: sample-user
+    title: "اقتصاد ایران و بازار ارز"
+    topic: "اقتصاد ایران و بازار ارز: نرخ دلار و ارز، تورم، بانک مرکزی، بورس و سیاست پولی"
+    visibility: public
+    catalog_sources: [donya-eqtesad-rss, khabaronline-rss]
+  - id: cognitive-science
+    user_id: sample-user
+    title: "پژوهش‌های علوم شناختی"
+    topic: "پژوهش‌های علوم شناختی: حافظه، ادراک، توجه، یادگیری و علوم اعصاب شناختی"
+    visibility: public
+    catalog_sources: [arxiv-q-bio-nc, sciencedaily-mind-brain]

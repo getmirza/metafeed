@@ -1,0 +1,39 @@
+# Dev stack for metafeed. Project name: metafeed-dev. Nothing here touches Mirza services.
+# Memory: mongo 640 MB + app 384 MB = 1 GB in total.
+name: metafeed-dev
+
+services:
+  mongo:
+    image: mongo:7.0
+    restart: "no"
+    mem_limit: 640m
+    ulimits:
+      nofile: {soft: 64000, hard: 64000}  # tests create and drop many collections and indexes
+    command: ["mongod", "--wiredTigerCacheSizeGB", "0.25", "--bind_ip_all"]
+    volumes:
+      - mongo-data:/data/db
+    networks: [internal]
+
+  app:
+    build: .
+    depends_on: [mongo]
+    mem_limit: 384m
+    environment:
+      METAFEED_MONGO_URI: mongodb://mongo:27017
+      METAFEED_MONGO_DB: metafeed
+      METAFEED_TEST_MONGO_URI: mongodb://mongo:27017
+      # LLM settings come from the caller's environment at run time; never write values here.
+      METAFEED_LLM_BASE_URL: ${METAFEED_LLM_BASE_URL:-}
+      METAFEED_LLM_API_KEY: ${METAFEED_LLM_API_KEY:-}
+      METAFEED_LLM_MODEL: ${METAFEED_LLM_MODEL:-cheap-model}
+      METAFEED_LLM_REASONING_EFFORT: ${METAFEED_LLM_REASONING_EFFORT:-}
+      METAFEED_LLM_PRICE_IN_PER_MTOK: ${METAFEED_LLM_PRICE_IN_PER_MTOK:-0}
+      METAFEED_LLM_PRICE_OUT_PER_MTOK: ${METAFEED_LLM_PRICE_OUT_PER_MTOK:-0}
+      METAFEED_RUN_BUDGET_USD: ${METAFEED_RUN_BUDGET_USD:-0.20}
+    networks: [internal]
+
+networks:
+  internal: {}
+
+volumes:
+  mongo-data:

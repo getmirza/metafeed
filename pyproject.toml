@@ -1,0 +1,46 @@
+[project]
+name = "metafeed"
+version = "0.1.0"
+description = "Personal content feed pipeline for Mirza users (step 1: backend)"
+requires-python = ">=3.12"
+dependencies = [
+    "datasketch>=2.0.0",
+    "feedparser>=6.0.11",
+    "httpx>=0.27",
+    "pymongo>=4.8",
+    "pyyaml>=6.0.1",
+    "selectolax>=0.3.21",
+    "tzdata>=2024.1",
+    "typer>=0.12",
+]
+
+[project.scripts]
+metafeed = "metafeed.cli:app"
+
+[dependency-groups]
+dev = [
+    "pytest>=8.2",
+    "ruff>=0.5",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/metafeed"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "S"]
+ignore = ["S101", "E501"]  # formatter wraps code; long docstrings and fixture strings are allowed
+
+[tool.ruff.lint.per-file-ignores]
+"src/metafeed/cli.py" = ["B008"]  # typer declares options as defaults
+"tests/*" = ["S105", "S108"]  # fixture strings, temp paths
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

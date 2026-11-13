@@ -1,0 +1,156 @@
+# Source catalog: curated RSS feeds a user can pick for a project. Not a global feed.
+# Step 1 is RSS only (no YouTube, Telegram, X or Instagram). Each feed is fetched only when robots.txt allows it.
+# terms_note records what the owner must confirm; it is not a legal review.
+sources:
+  - id: bbc-persian-rss
+    kind: rss
+    url: "https://feeds.bbci.co.uk/persian/rss.xml"
+    title: "بی‌بی‌سی فارسی"
+    lang: fa
+    area: news
+    enabled: true
+    terms_note: "Public RSS feed offered for syndication. Site terms not yet reviewed by owner."
+  - id: dw-persian-rss
+    kind: rss
+    url: "https://rss.dw.com/rdf/rss-per-all"
+    title: "دویچه‌وله فارسی"
+    lang: fa
+    area: news
+    enabled: true
+    terms_note: "Public RSS feed offered for syndication. Site terms not yet reviewed by owner."
+  - id: isna-rss
+    kind: rss
+    url: "https://www.isna.ir/rss"
+    title: "ایسنا"
+    lang: fa
+    area: news
+    enabled: true
+    terms_note: "Public RSS feed offered for syndication. Site terms not yet reviewed by owner."
+  - id: mehr-rss
+    kind: rss
+    url: "https://www.mehrnews.com/rss"
+    title: "خبرگزاری مهر"
+    lang: fa
+    area: news
+    enabled: true
+    terms_note: "Public RSS feed offered for syndication. Site terms not yet reviewed by owner."
+  - id: tabnak-rss
+    kind: rss
+    url: "https://www.tabnak.ir/fa/rss/allnews"
+    title: "تابناک"
+    lang: fa
+    area: news
+    enabled: true
+    terms_note: "Public RSS feed offered for syndication. Site terms not yet reviewed by owner."
+  - id: khabaronline-rss
+    kind: rss
+    url: "https://www.khabaronline.ir/rss"
+    title: "خبرآنلاین"
+    lang: fa
+    area: news
+    enabled: true
+    terms_note: "Public RSS feed offered for syndication. Site terms not yet reviewed by owner."
+  - id: entekhab-rss
+    kind: rss
+    url: "https://www.entekhab.ir/fa/rss/allnews"
+    title: "انتخاب"
+    lang: fa
+    area: news
+    enabled: true
+    terms_note: "Public RSS feed offered for syndication. Site terms not yet reviewed by owner."
+  - id: asriran-rss
+    kind: rss
+    url: "https://www.asriran.com/fa/rss/allnews"
+    title: "عصر ایران"
+    lang: fa
+    area: news
+    enabled: true
+    terms_note: "Public RSS feed offered for syndication. Site terms not yet reviewed by owner."
+  - id: ilna-rss
+    kind: rss
+    url: "https://www.ilna.ir/rss"
+    title: "ایلنا"
+    lang: fa
+    area: news
+    enabled: true
+    terms_note: "Public RSS feed offered for syndication. Site terms not yet reviewed by owner."
+  - id: hamshahri-rss
+    kind: rss
+    url: "https://www.hamshahrionline.ir/rss"
+    title: "همشهری آنلاین"
+    lang: fa
+    area: news
+    enabled: true
+    terms_note: "Public RSS feed offered for syndication. Site terms not yet reviewed by owner."
+  - id: donya-eqtesad-rss
+    kind: rss
+    url: "https://donya-e-eqtesad.com/rss"
+    title: "دنیای اقتصاد"
+    lang: fa
+    area: economy
+    enabled: true
+    terms_note: "Public RSS feed offered for syndication. Site terms not yet reviewed by owner."
+  - id: zoomit-rss
+    kind: rss
+    url: "https://www.zoomit.ir/feed/"
+    title: "زوم‌آیت"
+    lang: fa
+    area: tech
+    enabled: true
+    terms_note: "Public RSS feed offered for syndication. Site terms not yet reviewed by owner."
+  - id: digiato-rss
+    kind: rss
+    url: "https://www.digiato.com/feed"
+    title: "دیجیاتو"
+    lang: fa
+    area: tech
+    enabled: true
+    terms_note: "Public RSS feed offered for syndication. Site terms not yet reviewed by owner."
+  - id: techrasa-rss
+    kind: rss
+    url: "https://techrasa.com/feed/"
+    title: "تک‌رسا"
+    lang: fa
+    area: tech
+    enabled: true
+    terms_note: "Public RSS feed offered for syndication. Site terms not yet reviewed by owner."
+  - id: arxiv-cs-ai
+    kind: rss
+    url: "https://rss.arxiv.org/rss/cs.AI"
+    title: "arXiv: هوش مصنوعی (cs.AI)"
+    lang: en
+    area: research
+    enabled: true
+    terms_note: "arXiv category RSS feed (rss.arxiv.org). arXiv API host export.arxiv.org disallows all paths in robots.txt, so the API is not used. arXiv terms not yet reviewed by owner."
+  - id: arxiv-cs-cl
+    kind: rss
+    url: "https://rss.arxiv.org/rss/cs.CL"
+    title: "arXiv: زبان‌شناسی محاسباتی (cs.CL)"
+    lang: en
+    area: research
+    enabled: true
+    terms_note: "arXiv category RSS feed (rss.arxiv.org). arXiv API host export.arxiv.org disallows all paths in robots.txt, so the API is not used. arXiv terms not yet reviewed by owner."
+  - id: arxiv-q-bio-nc
+    kind: rss
+    url: "https://rss.arxiv.org/rss/q-bio.NC"
+    title: "arXiv: علوم اعصاب و شناخت (q-bio.NC)"
+    lang: en
+    area: research
+    enabled: true
+    terms_note: "arXiv category RSS feed (rss.arxiv.org). arXiv API host export.arxiv.org disallows all paths in robots.txt, so the API is not used. arXiv terms not yet reviewed by owner."
+  - id: arxiv-econ-gn
+    kind: rss
+    url: "https://rss.arxiv.org/rss/econ.GN"
+    title: "arXiv: اقتصاد عمومی (econ.GN)"
+    lang: en
+    area: research
+    enabled: true
+    terms_note: "arXiv category RSS feed (rss.arxiv.org). arXiv API host export.arxiv.org disallows all paths in robots.txt, so the API is not used. arXiv terms not yet reviewed by owner."
+  - id: sciencedaily-mind-brain
+    kind: rss
+    url: "https://www.sciencedaily.com/rss/mind_brain.xml"
+    title: "ScienceDaily: Mind & Brain"
+    lang: en
+    area: research
+    enabled: true
+    terms_note: "Public RSS feed offered for syndication. Site terms not yet reviewed by owner."

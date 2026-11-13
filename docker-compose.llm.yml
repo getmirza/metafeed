@@ -1,0 +1,11 @@
+# Optional overlay: attach the app (not Mongo) to the Docker network of an OpenAI-compatible
+# gateway, for dev runs with a real LLM. The network name comes from METAFEED_LLM_NETWORK.
+# Use: docker compose -f docker-compose.yml -f docker-compose.llm.yml run --rm app ...
+services:
+  app:
+    networks: [internal, llm]
+
+networks:
+  llm:
+    external: true
+    name: ${METAFEED_LLM_NETWORK:?set METAFEED_LLM_NETWORK to the gateway network name}
