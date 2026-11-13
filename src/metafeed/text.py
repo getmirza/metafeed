@@ -11,6 +11,7 @@ from selectolax.lexbor import LexborHTMLParser as HTMLParser
 
 _TRACKING_PARAMS = ("utm_", "fbclid", "gclid", "ref_src")
 _PERSIAN_MAP = str.maketrans({"ي": "ی", "ك": "ک", "ى": "ی", "ة": "ه", "ۀ": "ه"})
+_DISPLAY_MAP = str.maketrans({"ي": "ی", "ك": "ک", "ى": "ی"})  # Arabic code points only
 _WORD = re.compile(r"\w+")
 _SPACE = re.compile(r"\s+")
 
@@ -36,10 +37,23 @@ def canonical_url(url: str) -> str:
 
 
 def normalize_text(text: str) -> str:
-    """Unicode NFKC, Persian letter forms, no ZWNJ, lower case, single spaces."""
+    """Matching key only: Unicode NFKC, Persian letter forms, no ZWNJ, lower case, single spaces.
+
+    Never show this text to people or send it to the summariser; use `display_text`.
+    """
     text = unicodedata.normalize("NFKC", text)
     text = text.translate(_PERSIAN_MAP).replace("‌", "")
     return _SPACE.sub(" ", text.lower()).strip()
+
+
+def display_text(text: str) -> str:
+    """Text for people and for the LLM: Unicode NFC, Persian letter forms, single spaces.
+
+    Unlike `normalize_text`, this keeps the ZWNJ (half-space) and the original case, because
+    Persian words such as «می‌شود» are misspelled without it.
+    """
+    text = unicodedata.normalize("NFC", text).translate(_DISPLAY_MAP)
+    return _SPACE.sub(" ", text).strip()
 
 
 def tokens(text: str) -> list[str]:

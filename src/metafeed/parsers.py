@@ -85,3 +85,39 @@ def parse_telegram(html: bytes | str, handle: str) -> list[RawItem]:
             )
         )
     return items
+
+
+def parse_article(html: bytes | str, url: str) -> RawItem:
+    """One article page (a single-item source). Title from og:title or <title>; text from
+    og:description plus paragraph text. Raises ParseError when the page has no title and no text."""
+    tree = HTMLParser(html)
+
+    def meta(name: str) -> str:
+        node = tree.css_first(f'meta[property="{name}"]') or tree.css_first(f'meta[name="{name}"]')
+        return (node.attributes.get("content") or "").strip() if node is not None else ""
+
+    title = meta("og:title")
+    if not title:
+        node = tree.css_first("title")
+        title = node.text(strip=True) if node is not None else ""
+    paragraphs = [p.text(separator=" ", strip=True) for p in tree.css("article p, main p, p")]
+    seen: dict[str, None] = {}
+    for p in paragraphs:
+        if len(p) >= 40:
+            seen.setdefault(p, None)
+    text = " ".join([meta("og:description"), *seen]).strip()
+    if not title and not text:
+        raise ParseError("page has no title and no text")
+    published = None
+    raw_time = meta("article:published_time")
+    if raw_time:
+        try:
+            published = datetime.fromisoformat(raw_time.replace("Z", "+00:00")).astimezone(UTC)
+        except ValueError:
+            published = None
+    return RawItem(
+        url=canonical_url(url),
+        title=clean_html(title)[:300],
+        text=clean_html(text)[:MAX_TEXT_CHARS],
+        published_at=published,
+    )

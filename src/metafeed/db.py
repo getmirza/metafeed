@@ -21,11 +21,16 @@ def ensure_indexes(db: Database) -> None:
     db.items.create_index([("cluster_id", ASCENDING)])
     db.items.create_index([("normalized", ASCENDING)])
     db.items.create_index([("fetched_at", ASCENDING)])
-    db.clusters.create_index([("first_seen", ASCENDING)])
-    db.judgments.create_index([("profile_id", ASCENDING), ("cluster_id", ASCENDING)], unique=True)
+    db.clusters.create_index([("fresh_at", ASCENDING)])
+    db.projects.create_index([("user_id", ASCENDING)])
+    db.project_sources.create_index([("project_id", ASCENDING), ("url", ASCENDING)], unique=True)
+    db.project_sources.create_index([("source_id", ASCENDING)])
+    db.reactions.create_index([("project_id", ASCENDING), ("cluster_id", ASCENDING)], unique=True)
+    db.judgments.create_index([("project_id", ASCENDING), ("cluster_id", ASCENDING)], unique=True)
     db.feed_entries.create_index(
-        [("profile_id", ASCENDING), ("day", ASCENDING), ("cluster_id", ASCENDING)], unique=True
+        [("project_id", ASCENDING), ("day", ASCENDING), ("cluster_id", ASCENDING)], unique=True
     )
+    db.llm_calls.create_index([("trace_id", ASCENDING)])
     db.jobs.create_index([("started_at", ASCENDING)])
 
 

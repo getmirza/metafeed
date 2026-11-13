@@ -1,4 +1,5 @@
-# Seed sources for step 1. Each entry is open or public material and is fetched only when robots.txt allows it.
+# Source catalog: curated RSS feeds a user can pick for a project. Not a global feed.
+# Step 1 is RSS only (no YouTube, Telegram, X or Instagram). Each feed is fetched only when robots.txt allows it.
 # terms_note records what the owner must confirm; it is not a legal review.
 sources:
   - id: bbc-persian-rss
@@ -113,78 +114,6 @@ sources:
     area: tech
     enabled: true
     terms_note: "Public RSS feed offered for syndication. Site terms not yet reviewed by owner."
-  - id: tg-bbcpersian
-    kind: telegram_public
-    url: "https://t.me/s/bbcpersian"
-    title: "بی‌بی‌سی فارسی (تلگرام)"
-    lang: fa
-    area: news
-    enabled: true
-    terms_note: "Public channel web preview (t.me/s). Obeys robots.txt. Telegram terms not yet reviewed by owner."
-  - id: tg-radiofarda
-    kind: telegram_public
-    url: "https://t.me/s/radiofarda"
-    title: "رادیو فردا (تلگرام)"
-    lang: fa
-    area: news
-    enabled: true
-    terms_note: "Public channel web preview (t.me/s). Obeys robots.txt. Telegram terms not yet reviewed by owner."
-  - id: tg-mehrnews
-    kind: telegram_public
-    url: "https://t.me/s/mehrnews"
-    title: "خبرگزاری مهر (تلگرام)"
-    lang: fa
-    area: news
-    enabled: true
-    terms_note: "Public channel web preview (t.me/s). Obeys robots.txt. Telegram terms not yet reviewed by owner."
-  - id: tg-digiato
-    kind: telegram_public
-    url: "https://t.me/s/digiato"
-    title: "دیجیاتو (تلگرام)"
-    lang: fa
-    area: tech
-    enabled: true
-    terms_note: "Public channel web preview (t.me/s). Obeys robots.txt. Telegram terms not yet reviewed by owner."
-  - id: tg-donyaeqtesad
-    kind: telegram_public
-    url: "https://t.me/s/donyaeqtesad"
-    title: "دنیای اقتصاد (تلگرام)"
-    lang: fa
-    area: economy
-    enabled: true
-    terms_note: "Public channel web preview (t.me/s). Obeys robots.txt. Telegram terms not yet reviewed by owner."
-  - id: yt-bbcpersian
-    kind: youtube_channel
-    url: "https://www.youtube.com/feeds/videos.xml?channel_id=UCHZk9MrT3DGWmVqdsj5y0EA"
-    title: "بی‌بی‌سی فارسی (یوتیوب)"
-    lang: fa
-    area: news
-    enabled: false
-    terms_note: "BLOCKED: youtube.com/robots.txt disallows /feeds/videos.xml for all crawlers. Enable only after owner decision (for example a YouTube Data API key, an owner action)."
-  - id: yt-dwpersian
-    kind: youtube_channel
-    url: "https://www.youtube.com/feeds/videos.xml?channel_id=UC8fNUW0nHyGxjLetxvJxn9g"
-    title: "دویچه‌وله فارسی (یوتیوب)"
-    lang: fa
-    area: news
-    enabled: false
-    terms_note: "BLOCKED: youtube.com/robots.txt disallows /feeds/videos.xml for all crawlers. Enable only after owner decision (for example a YouTube Data API key, an owner action)."
-  - id: yt-zoomit
-    kind: youtube_channel
-    url: "https://www.youtube.com/feeds/videos.xml?channel_id=UCmSYzntWjCOFn-ViQLD66mw"
-    title: "زوم‌آیت (یوتیوب)"
-    lang: fa
-    area: tech
-    enabled: false
-    terms_note: "BLOCKED: youtube.com/robots.txt disallows /feeds/videos.xml for all crawlers. Enable only after owner decision (for example a YouTube Data API key, an owner action)."
-  - id: yt-google-developers
-    kind: youtube_channel
-    url: "https://www.youtube.com/feeds/videos.xml?channel_id=UC_x5XG1OV2P6uZZ5FSM9Ttw"
-    title: "Google for Developers (یوتیوب)"
-    lang: en
-    area: tech
-    enabled: false
-    terms_note: "BLOCKED: youtube.com/robots.txt disallows /feeds/videos.xml for all crawlers. Enable only after owner decision (for example a YouTube Data API key, an owner action)."
   - id: arxiv-cs-ai
     kind: rss
     url: "https://rss.arxiv.org/rss/cs.AI"
@@ -217,3 +146,11 @@ sources:
     area: research
     enabled: true
     terms_note: "arXiv category RSS feed (rss.arxiv.org). arXiv API host export.arxiv.org disallows all paths in robots.txt, so the API is not used. arXiv terms not yet reviewed by owner."
+  - id: sciencedaily-mind-brain
+    kind: rss
+    url: "https://www.sciencedaily.com/rss/mind_brain.xml"
+    title: "ScienceDaily: Mind & Brain"
+    lang: en
+    area: research
+    enabled: true
+    terms_note: "Public RSS feed offered for syndication. Site terms not yet reviewed by owner."

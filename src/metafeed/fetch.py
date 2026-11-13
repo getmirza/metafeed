@@ -16,7 +16,7 @@ import httpx
 from pymongo.database import Database
 
 from metafeed.log import log_event
-from metafeed.parsers import RawItem, parse_feed, parse_telegram
+from metafeed.parsers import RawItem, parse_article, parse_feed, parse_telegram
 from metafeed.text import item_id
 
 RETRYABLE_STATUS = {429, 500, 502, 503, 504}
@@ -173,7 +173,7 @@ def fetch_stage(
         "items_new": 0,
     }
     query: dict = {"enabled": True}
-    if only_source_ids:
+    if only_source_ids is not None:
         query["_id"] = {"$in": only_source_ids}
     for source in list(db.sources.find(query)):
         if not is_due(source, now, refresh_minutes):
@@ -223,4 +223,28 @@ def fetch_stage(
             parsed=len(raws),
             new=new,
         )
+    return counts
+
+
+def fetch_single_items(db: Database, fetcher: Fetcher, now: datetime, trace_id: str) -> dict:
+    """Fetch article pages that users added as single-item sources and that are not stored yet.
+
+    A failure is recorded on the project source (and retried next run); it never stops the stage.
+    """
+    counts = {"items_due": 0, "items_ok": 0, "items_failed": 0}
+    for ps in list(db.project_sources.find({"kind": "item"})):
+        if db.items.count_documents({"_id": ps["item_id"]}, limit=1):
+            continue
+        counts["items_due"] += 1
+        try:
+            raw = parse_article(fetcher.get(ps["url"]).content, ps["url"])
+            store_items(db, {"_id": f"page:{urlsplit(ps['url']).netloc}"}, [raw], now)
+        except Exception as exc:  # noqa: BLE001  per-item isolation
+            message = (str(exc) if isinstance(exc, FetchError) else type(exc).__name__)[:300]
+            db.project_sources.update_one({"_id": ps["_id"]}, {"$set": {"last_error": message}})
+            counts["items_failed"] += 1
+            log_event(trace_id, "fetch", "item_failed", project_source_id=ps["_id"], error=message)
+            continue
+        db.project_sources.update_one({"_id": ps["_id"]}, {"$set": {"last_error": None}})
+        counts["items_ok"] += 1
     return counts

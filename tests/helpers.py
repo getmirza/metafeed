@@ -1,4 +1,4 @@
-"""Shared builders for pipeline tests: mock HTTP routes, RSS documents, profiles and sources."""
+"""Shared builders for pipeline tests: mock HTTP routes, RSS documents, projects and sources."""
 
 from datetime import UTC, datetime
 from email.utils import format_datetime
@@ -59,7 +59,7 @@ def settings(**overrides):
     return load_settings(env)
 
 
-def add_source(db, source_id, kind, url, enabled=True):
+def add_source(db, source_id, kind, url, enabled=True, catalog=False):
     db.sources.insert_one(
         {
             "_id": source_id,
@@ -68,6 +68,7 @@ def add_source(db, source_id, kind, url, enabled=True):
             "title": source_id,
             "lang": "fa",
             "enabled": enabled,
+            "catalog": catalog,
             "fail_count": 0,
             "last_error": None,
             "last_attempt_at": None,
@@ -75,7 +76,12 @@ def add_source(db, source_id, kind, url, enabled=True):
     )
 
 
-def add_profile(db, profile_id, interests, keywords):
-    db.profiles.insert_one(
-        {"_id": profile_id, "interests": interests, "keywords": keywords, "languages": ["fa"]}
-    )
+def add_project(db, project_id, topic, source_urls=(), user_id="u1", visibility="public"):
+    """A project with RSS sources. Feeds must already exist in `sources` (see add_source)."""
+    from metafeed.projects import add_source as add_project_source
+    from metafeed.projects import upsert_project, upsert_user
+
+    upsert_user(db, user_id, user_id, NOW)
+    upsert_project(db, project_id, user_id, project_id, topic, NOW, visibility)
+    for url in source_urls:
+        add_project_source(db, project_id, "rss", url, NOW)
