@@ -41,6 +41,14 @@ def ensure_indexes(db: Database) -> None:
     db.shown.create_index([("project_id", ASCENDING), ("first_day", ASCENDING)])
     db.llm_calls.create_index([("trace_id", ASCENDING)])
     db.jobs.create_index([("started_at", ASCENDING)])
+    db.run_requests.create_index([("project_id", ASCENDING), ("created", ASCENDING)])
+    db.run_requests.create_index([("status", ASCENDING), ("created", ASCENDING)])
+    # one open (queued or running) request per project, even under concurrent POSTs
+    db.run_requests.create_index(
+        [("project_id", ASCENDING)],
+        unique=True,
+        partialFilterExpression={"open": True},
+    )
 
 
 def acquire_lock(db: Database, owner: str, now: datetime, ttl: timedelta) -> bool:
