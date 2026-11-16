@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="متافید" fill="currentColor">
-  <rect x="34" y="15" width="16" height="8" rx="4"/>
-  <rect x="24" y="28" width="26" height="8" rx="4" fill-opacity=".7"/>
-  <rect x="14" y="41" width="36" height="8" rx="4" fill-opacity=".45"/>
-  <circle cx="22" cy="19" r="4"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="متافید" fill="currentColor">
+  <circle cx="138" cy="152" r="34"/>
+  <rect x="216" y="126" width="220" height="52" rx="26"/>
+  <rect x="146" y="230" width="290" height="52" rx="26"/>
+  <rect x="76" y="334" width="360" height="52" rx="26"/>
 </svg>
