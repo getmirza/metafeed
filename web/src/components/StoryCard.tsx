@@ -12,6 +12,7 @@ import { api } from '../api'
 import { fa } from '../fa'
 import { useAction } from '../useAction'
 import AskBox from './AskBox'
+import RewriteBox from './RewriteBox'
 
 export type Entry = {
   story_id: string
@@ -101,6 +102,7 @@ export default function StoryCard({
             </Stack>
           )}
           <AskBox projectId={projectId} storyId={entry.story_id} />
+          {entry.reaction === 'add' && <RewriteBox projectId={projectId} storyId={entry.story_id} />}
           <Stack direction="row" spacing={1} sx={{ alignItems: 'center', flexWrap: 'wrap', rowGap: 1 }}>
             <Button
               variant="contained"
