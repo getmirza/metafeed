@@ -6,6 +6,8 @@ per-source failure counter with backoff. One failing source never stops the stag
 
 from __future__ import annotations
 
+import ipaddress
+import socket
 import time
 import urllib.robotparser
 from collections.abc import Callable
@@ -27,6 +29,39 @@ MAX_ITEM_ATTEMPTS = 3  # a single article that failed this often is not fetched 
 
 class FetchError(Exception):
     pass
+
+
+def _resolve(host: str) -> list[str]:
+    """All addresses a host name resolves to (tests replace this; no real DNS there)."""
+    return [info[4][0] for info in socket.getaddrinfo(host, None, proto=socket.IPPROTO_TCP)]
+
+
+def is_public_url(url: str) -> bool:
+    """True only for http(s) URLs whose host resolves to public addresses.
+
+    Refuses private, loopback, link-local, reserved, multicast and unspecified addresses, and any
+    host that does not resolve. Every resolved address must be public.
+    """
+    parts = urlsplit(url.strip())
+    host = parts.hostname
+    if parts.scheme not in ("http", "https") or not host:
+        return False
+    try:
+        addresses = _resolve(host)
+    except (OSError, UnicodeError):
+        return False
+    if not addresses:
+        return False
+    for raw in addresses:
+        try:
+            ip = ipaddress.ip_address(raw.split("%")[0])
+        except ValueError:
+            return False
+        if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped:
+            ip = ip.ipv4_mapped
+        if ip.is_multicast or not ip.is_global:
+            return False
+    return True
 
 
 class Fetcher:

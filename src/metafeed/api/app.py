@@ -13,6 +13,7 @@ from pymongo.database import Database
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from metafeed.api.auth import CurrentUser, make_current_user
+from metafeed.api.projects import build_projects_router
 from metafeed.config import Settings
 from metafeed.log import log_event
 
@@ -21,6 +22,9 @@ MESSAGES = {
     "not_found": "مورد خواسته‌شده پیدا نشد.",
     "invalid_request": "درخواست نامعتبر است.",
     "method_not_allowed": "این روش برای این نشانی مجاز نیست.",
+    "too_many_projects": "حداکثر ۱۰ پروژه می‌توانید داشته باشید.",
+    "too_many_sources": "هر پروژه حداکثر ۳۰ منبع می‌تواند داشته باشد.",
+    "url_not_allowed": "این نشانی مجاز نیست. یک نشانی http یا https عمومی وارد کنید.",
     "internal_error": "مشکلی پیش آمد. کمی بعد دوباره تلاش کنید.",
 }
 STATUS_CODES = {401: "unauthenticated", 404: "not_found", 405: "method_not_allowed"}
@@ -88,5 +92,6 @@ def create_app(
         return {"id": user.id, "name": user.name}
 
     app.include_router(router)
+    app.include_router(build_projects_router(current_user))
     app.state.current_user = current_user
     return app
