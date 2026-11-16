@@ -1,4 +1,5 @@
 import Alert from '@mui/material/Alert'
+import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
 import CircularProgress from '@mui/material/CircularProgress'
 import Stack from '@mui/material/Stack'
@@ -75,15 +76,27 @@ export default function RunStatus({ projectId, onDone }: { projectId: string; on
   )
 
   return (
-    <Stack spacing={2} sx={{ alignItems: 'center', textAlign: 'center', py: 4 }}>
+    <Stack
+      spacing={2}
+      sx={{ alignItems: 'center', textAlign: 'center', py: 5, px: 3, border: 1, borderColor: 'divider', borderRadius: '18px', bgcolor: 'background.paper' }}
+    >
       {(phase === 'loading' || phase === 'building') && (
         <>
           <CircularProgress aria-label={fa.loading} />
-          {phase === 'building' && <Typography>{fa.run.building}</Typography>}
+          {phase === 'building' && (
+            <>
+              <Typography variant="h2">{fa.run.building}</Typography>
+              <Typography variant="body2" color="text.secondary" sx={{ maxWidth: 420 }}>
+                {fa.run.buildingHint}
+              </Typography>
+            </>
+          )}
         </>
       )}
       {phase === 'none' && (
         <>
+          <Box component="img" src={`${import.meta.env.BASE_URL}logo-mark.svg`} alt="" sx={{ width: 56, height: 56 }} />
+          <Typography variant="h2">{fa.run.noneTitle}</Typography>
           <Typography color="text.secondary">{fa.run.none}</Typography>
           {button(fa.run.start)}
         </>

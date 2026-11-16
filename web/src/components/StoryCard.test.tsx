@@ -30,7 +30,7 @@ test('shows title, summary, why line, outside chip and a safe external link', ()
   expect(link).toHaveAttribute('href', 'https://a.example/x')
   expect(link).toHaveAttribute('target', '_blank')
   expect(link).toHaveAttribute('rel', 'noopener noreferrer')
-  expect(screen.getByRole('link', { name: fa.ask.open })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: fa.ask.open })).toBeInTheDocument()
 })
 
 test('no outside chip for an own-feed story', () => {
@@ -57,11 +57,11 @@ test('reaction calls the API once, reports the result, and a double tap sends on
   expect(api.calls[0].body).toEqual({ kind: 'add' })
 })
 
-test('after a reaction the state shows and both buttons are disabled', () => {
+test('after a reaction the state shows and no reaction button is left', () => {
   render(<StoryCard projectId="p1" entry={{ ...entry, reaction: 'reject' }} onChange={() => {}} />)
   expect(screen.getByText(fa.feed.rejected)).toBeInTheDocument()
-  expect(screen.getByRole('button', { name: fa.feed.add })).toBeDisabled()
-  expect(screen.getByRole('button', { name: fa.feed.reject })).toBeDisabled()
+  expect(screen.queryByRole('button', { name: fa.feed.add })).toBeNull()
+  expect(screen.queryByRole('button', { name: fa.feed.reject })).toBeNull()
   expect(screen.queryByRole('button', { name: fa.rewrite.open })).toBeNull()
 })
 

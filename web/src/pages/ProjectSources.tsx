@@ -1,4 +1,5 @@
 import Alert from '@mui/material/Alert'
+import Avatar from '@mui/material/Avatar'
 import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
 import CircularProgress from '@mui/material/CircularProgress'
@@ -7,7 +8,7 @@ import DialogActions from '@mui/material/DialogActions'
 import DialogContent from '@mui/material/DialogContent'
 import DialogContentText from '@mui/material/DialogContentText'
 import DialogTitle from '@mui/material/DialogTitle'
-import Divider from '@mui/material/Divider'
+import IconButton from '@mui/material/IconButton'
 import MenuItem from '@mui/material/MenuItem'
 import Stack from '@mui/material/Stack'
 import TextField from '@mui/material/TextField'
@@ -15,6 +16,7 @@ import Typography from '@mui/material/Typography'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { api } from '../api'
+import Icon from '../components/Icon'
 import { fa } from '../fa'
 import { errorMessage, useAction } from '../useAction'
 import type { ProjectSummary } from './Projects'
@@ -24,27 +26,49 @@ type Detail = ProjectSummary & { sources: Source[] }
 
 const JSON_HEADERS = { 'Content-Type': 'application/json' }
 
-function SourceRow({ projectId, source, onRemoved }: { projectId: string; source: Source; onRemoved: () => void }) {
+function hostOf(url: string): string {
+  try {
+    return new URL(url).hostname.replace(/^www\./, '')
+  } catch {
+    return url
+  }
+}
+
+function SourceRow({
+  projectId,
+  source,
+  name,
+  onRemoved,
+}: {
+  projectId: string
+  source: Source
+  name: string | undefined
+  onRemoved: () => void
+}) {
   const remove = useAction()
+  const host = hostOf(source.url)
+  // RSS: the catalog name (or the site) first, the feed address below. Single item: its title, then the site.
+  const label = source.title || name || host
+  const detail = source.kind === 'rss' ? source.url : host
   return (
-    <Box>
-      <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+    <Box sx={{ py: 1.25 }}>
+      <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center' }}>
+        <Avatar variant="rounded" sx={{ width: 36, height: 36, borderRadius: '10px', bgcolor: 'action.hover', color: 'primary.main' }}>
+          <Icon name={source.kind === 'rss' ? 'globe' : 'external'} sx={{ fontSize: 18 }} />
+        </Avatar>
         <Box sx={{ flexGrow: 1, minWidth: 0 }}>
-          <Typography sx={{ overflowWrap: 'anywhere' }}>{source.title || source.url}</Typography>
-          {source.title && (
-            <Typography variant="caption" color="text.secondary" component="div" dir="ltr" sx={{ textAlign: 'left', overflowWrap: 'anywhere' }}>
-              {source.url}
-            </Typography>
-          )}
-          <Typography variant="caption" color="text.secondary">
-            {source.kind === 'rss' ? fa.sources.kindRss : fa.sources.kindItem}
+          <Typography variant="body2" sx={{ fontWeight: 700, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
+            {label}
+          </Typography>
+          <Typography variant="caption" color="text.secondary" component="div" noWrap dir="ltr" sx={{ textAlign: 'right' }}>
+            {detail}
           </Typography>
         </Box>
-        <Button
-          color="error"
+        <IconButton
+          aria-label={fa.sources.remove}
+          title={fa.sources.remove}
           size="small"
           disabled={remove.busy}
-          startIcon={remove.busy ? <CircularProgress size={14} color="inherit" /> : undefined}
           onClick={() =>
             remove
               .run(async () => {
@@ -52,11 +76,12 @@ function SourceRow({ projectId, source, onRemoved }: { projectId: string; source
               })
               .then((ok) => ok && onRemoved())
           }
+          sx={{ color: 'text.secondary', '&:hover': { color: 'error.main' } }}
         >
-          {fa.sources.remove}
-        </Button>
+          {remove.busy ? <CircularProgress size={16} color="inherit" /> : <Icon name="close" sx={{ fontSize: 18 }} />}
+        </IconButton>
       </Stack>
-      {remove.error && <Alert severity="error">{remove.error}</Alert>}
+      {remove.error && <Alert severity="error" sx={{ mt: 1 }}>{remove.error}</Alert>}
     </Box>
   )
 }
@@ -65,6 +90,17 @@ export default function ProjectSources() {
   const { id = '' } = useParams()
   const navigate = useNavigate()
   const [project, setProject] = useState<Detail | null>(null)
+  const [names, setNames] = useState<Record<string, string>>({})
+  useEffect(() => {
+    let live = true
+    // Catalog names make RSS sources readable; without them the site name is shown.
+    api<{ url: string; title: string }[]>('/catalog')
+      .then((list) => live && setNames(Object.fromEntries(list.map((c) => [c.url, c.title]))))
+      .catch(() => {})
+    return () => {
+      live = false
+    }
+  }, [])
   const [loadError, setLoadError] = useState<string | null>(null)
   const [title, setTitle] = useState('')
   const [topic, setTopic] = useState('')
@@ -145,17 +181,17 @@ export default function ProjectSources() {
   return (
     <Stack spacing={3}>
       <Box>
-        <Button component={Link} to={`/p/${id}`} size="small">
+        <Button component={Link} to={`/p/${id}`} size="small" startIcon={<Icon name="back" />} sx={{ px: 0.5, mb: 0.5, color: 'text.secondary' }}>
           {fa.sources.back}
         </Button>
-        <Typography variant="h5" component="h1">
-          {fa.sources.title}
+        <Typography variant="h1">{fa.sources.title}</Typography>
+        <Typography variant="body2" color="text.secondary">
+          {project.title}
         </Typography>
-        <Typography color="text.secondary">{project.title}</Typography>
       </Box>
 
-      <Stack spacing={2}>
-        <Typography variant="h6" component="h2">
+      <Stack spacing={1.5} sx={{ p: { xs: 2, sm: 2.5 }, border: 1, borderColor: 'divider', borderRadius: '18px', bgcolor: 'background.paper' }}>
+        <Typography variant="h2">
           {fa.sources.list}
         </Typography>
         {project.sources.length === 0 && <Typography color="text.secondary">{fa.sources.empty}</Typography>}
@@ -164,6 +200,7 @@ export default function ProjectSources() {
             key={s.id}
             projectId={id}
             source={s}
+            name={names[s.url]}
             onRemoved={() => setProject((p) => p && { ...p, sources: p.sources.filter((x) => x.id !== s.id) })}
           />
         ))}
@@ -195,10 +232,9 @@ export default function ProjectSources() {
         </Stack>
       </Stack>
 
-      <Divider />
 
-      <Stack spacing={2}>
-        <Typography variant="h6" component="h2">
+      <Stack spacing={1.5} sx={{ p: { xs: 2, sm: 2.5 }, border: 1, borderColor: 'divider', borderRadius: '18px', bgcolor: 'background.paper' }}>
+        <Typography variant="h2">
           {fa.sources.settings}
         </Typography>
         <TextField
@@ -245,7 +281,6 @@ export default function ProjectSources() {
         </Box>
       </Stack>
 
-      <Divider />
 
       <Stack spacing={1} sx={{ alignItems: 'flex-start' }}>
         <Button color="error" variant="outlined" onClick={() => setConfirming(true)}>

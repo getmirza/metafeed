@@ -111,7 +111,7 @@ export default function NewProject() {
   if (step === 1) {
     return (
       <Stack spacing={3}>
-        <Typography variant="h5" component="h1">
+        <Typography variant="h1">
           {fa.newProject.title}
         </Typography>
         <Typography color="text.secondary">{fa.newProject.step1}</Typography>
@@ -150,27 +150,41 @@ export default function NewProject() {
 
   return (
     <Stack spacing={3}>
-      <Typography variant="h5" component="h1">
+      <Typography variant="h1">
         {title.trim()}
       </Typography>
       <Typography color="text.secondary">{fa.newProject.step2}</Typography>
 
       <Box>
-        <Typography variant="subtitle1" component="h2">
+        <Typography variant="h2">
           {fa.newProject.catalogTitle}
         </Typography>
         {catalogError && <Alert severity="error">{catalogError}</Alert>}
         {!catalog && !catalogError && <CircularProgress size={24} aria-label={fa.loading} />}
         {catalog?.length === 0 && <Typography color="text.secondary">{fa.newProject.catalogEmpty}</Typography>}
-        <Stack>
-          {catalog?.map((feed) => (
-            <FormControlLabel
-              key={feed.id}
-              control={<Checkbox checked={picked.includes(feed.url)} onChange={() => toggle(feed.url)} />}
-              label={feed.title || feed.url}
-              disabled={finish.busy}
-            />
-          ))}
+        <Stack direction="row" sx={{ flexWrap: 'wrap', gap: 1, mt: 1.5 }}>
+          {catalog?.map((feed) => {
+            const on = picked.includes(feed.url)
+            return (
+              <FormControlLabel
+                key={feed.id}
+                control={<Checkbox size="small" checked={on} onChange={() => toggle(feed.url)} sx={{ p: 0.5 }} />}
+                label={feed.title || feed.url}
+                disabled={finish.busy}
+                sx={{
+                  m: 0,
+                  pl: 1.5,
+                  pr: 0.5,
+                  py: 0.25,
+                  border: 1,
+                  borderRadius: 999,
+                  borderColor: on ? 'primary.main' : 'divider',
+                  bgcolor: on ? 'rgba(7, 93, 240, 0.08)' : 'background.paper',
+                  '& .MuiFormControlLabel-label': { fontSize: '0.875rem', fontWeight: on ? 700 : 500 },
+                }}
+              />
+            )
+          })}
         </Stack>
       </Box>
 
