@@ -6,7 +6,7 @@ feed.getmirza.ir. This step is the backend only (no UI, no sign-in) and reads **
 ## v1
 
 Metafeed v1 is a signed-in web feed for projects, daily story suggestions, reactions, questions,
-and content rewrites. The owner runs the test stack at `feed.uln.me` with Mongo, an API service,
+and content rewrites. The owner runs the test stack at `feed.getmirza.ir` with Mongo, an API service,
 and a worker from `docker-compose.test.yml`. See the [operator runbook](docs/v1/RUNBOOK.md) and
 the [human test](docs/v1/HUMAN_TEST.md).
 

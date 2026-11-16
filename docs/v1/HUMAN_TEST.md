@@ -2,7 +2,7 @@
 
 Use a test account. Use a topic and RSS sources that can return current stories.
 
-1. Open `https://feed.uln.me`.
+1. Open `https://feed.getmirza.ir`.
 
    Expected result: The page shows `ورود با حساب میرزا` if you are signed out.
 
