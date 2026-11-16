@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, expect, test, vi } from 'vitest'
@@ -74,7 +74,7 @@ test('removes a source', async () => {
   const user = userEvent.setup()
   renderPage()
   await user.click(await screen.findByRole('button', { name: fa.sources.remove }))
-  await vi.waitFor(() => expect(screen.queryByText('خبر یک')).toBeNull())
+  await waitFor(() => expect(screen.queryByText('خبر یک')).toBeNull())
   expect(api.keys()).toContain('DELETE /projects/p1/sources/s1')
 })
 
