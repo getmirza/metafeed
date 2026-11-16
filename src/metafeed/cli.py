@@ -4,18 +4,14 @@ from __future__ import annotations
 
 import sys
 import time
-import uuid
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from pathlib import Path
 
-import httpx
 import typer
 
 from metafeed.config import Settings, load_settings
-from metafeed.db import acquire_lock, connect, ensure_indexes, release_lock
+from metafeed.db import connect, ensure_indexes
 from metafeed.export import feed_markdown
-from metafeed.fetch import Fetcher
-from metafeed.llm import LLM, Budget, BudgetedLLM, FakeLLM, OpenAICompatibleLLM
 from metafeed.log import log_event
 from metafeed.projects import (
     ProjectError,
@@ -25,7 +21,8 @@ from metafeed.projects import (
     migrate_profiles,
     react,
 )
-from metafeed.stages import day_key, refresh_cluster, run_pipeline
+from metafeed.runner import build_llm, process_run_requests, run_once
+from metafeed.stages import day_key, refresh_cluster
 
 app = typer.Typer(help="Metafeed: an RSS feed reader with project feeds.", no_args_is_help=True)
 catalog_app = typer.Typer(help="The curated source catalog users pick from.")
@@ -33,31 +30,8 @@ projects_app = typer.Typer(help="Users' projects and their sources.")
 app.add_typer(catalog_app, name="catalog")
 app.add_typer(projects_app, name="projects")
 
-LOCK_TTL = timedelta(hours=2)
+REQUEST_CHECK_SECONDS = 20
 SEED_DIR = Path(__file__).resolve().parents[2] / "seeds"
-
-
-def build_llm(settings: Settings) -> LLM:
-    """OpenAI-compatible gateway when configured; otherwise the fake, which the job record names."""
-    if settings.real_llm:
-        return OpenAICompatibleLLM(
-            settings.llm_base_url,
-            settings.llm_api_key,
-            settings.llm_model,
-            settings.llm_price_in_per_mtok,
-            settings.llm_price_out_per_mtok,
-            reasoning_effort=settings.llm_reasoning_effort,
-        )
-    return FakeLLM()
-
-
-def call_recorder(db):
-    """Store one document per LLM attempt: model, tokens, cost, latency. Never the prompt text."""
-
-    def record(fields: dict) -> None:
-        db.llm_calls.insert_one({**fields, "at": datetime.now(UTC)})
-
-    return record
 
 
 def _db(settings: Settings):
@@ -67,31 +41,10 @@ def _db(settings: Settings):
 
 
 def _run_once(settings: Settings, project_ids: list[str] | None) -> int:
-    settings.validate()
-    db = _db(settings)
-    now = datetime.now(UTC)
-    trace_id = f"run-{uuid.uuid4().hex[:12]}"
-    if not acquire_lock(db, trace_id, now, LOCK_TTL):
-        log_event(trace_id, "run", "skipped_locked")
-        return 2
-    try:
-        llm = BudgetedLLM(
-            build_llm(settings), Budget(settings.run_budget_usd), recorder=call_recorder(db)
-        )
-        with httpx.Client(headers={"Accept": "*/*"}) as client:
-            fetcher = Fetcher(
-                client,
-                settings.user_agent,
-                host_min_interval={"rss.arxiv.org": 3.0, "export.arxiv.org": 3.0},
-            )
-            job = run_pipeline(db, settings, fetcher, llm, trace_id, now, project_ids)
-        typer.echo(
-            f"{trace_id} {job['status']} {job['duration_s']}s llm={job['llm_model']} "
-            f"calls={job['llm_calls']} spent_usd={job['llm_spent_usd']}"
-        )
-        return 0 if job["status"] == "ok" else 1
-    finally:
-        release_lock(db, trace_id)
+    code, line = run_once(settings, project_ids)
+    if line:
+        typer.echo(line)
+    return code
 
 
 @app.command()
@@ -113,15 +66,24 @@ def run(
 
 @app.command()
 def worker() -> None:
-    """Run forever: one pipeline run every METAFEED_WORKER_INTERVAL_HOURS. A failed run is logged and retried next cycle."""
+    """Run forever: one pipeline run every METAFEED_WORKER_INTERVAL_HOURS; run-now requests are checked every 20 seconds. A failed run is logged and retried next cycle."""
     settings = load_settings()
+    db = _db(settings)
+    llm = build_llm(settings)
+    next_cycle = time.monotonic()
     while True:
+        if time.monotonic() >= next_cycle:
+            try:
+                code = _run_once(settings, None)
+                log_event(None, "worker", "cycle_done", exit_code=code)
+            except Exception as exc:  # noqa: BLE001  keep the worker alive, record the failure
+                log_event(None, "worker", "cycle_error", error=f"{type(exc).__name__}: {exc}"[:300])
+            next_cycle = time.monotonic() + settings.worker_interval_hours * 3600
         try:
-            code = _run_once(settings, None)
-            log_event(None, "worker", "cycle_done", exit_code=code)
-        except Exception as exc:  # noqa: BLE001  keep the worker alive, record the failure
-            log_event(None, "worker", "cycle_error", error=f"{type(exc).__name__}: {exc}"[:300])
-        time.sleep(settings.worker_interval_hours * 3600)
+            process_run_requests(db, settings, llm, datetime.now(UTC))
+        except Exception as exc:  # noqa: BLE001
+            log_event(None, "worker", "requests_error", error=f"{type(exc).__name__}: {exc}"[:300])
+        time.sleep(REQUEST_CHECK_SECONDS)
 
 
 @app.command()
