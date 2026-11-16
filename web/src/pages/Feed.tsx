@@ -145,7 +145,7 @@ export default function Feed() {
       )}
 
       {error && <Alert severity="error">{error}</Alert>}
-      {!feed && !error && [0, 1, 2].map((i) => <Skeleton key={i} variant="rounded" height={220} sx={{ borderRadius: '18px' }} />)}
+      {!feed && !error && [0, 1, 2].map((i) => <Skeleton key={i} variant="rounded" height={220} sx={{ borderRadius: '12px' }} />)}
 
       {feed?.status === 'ready' && (
         <>

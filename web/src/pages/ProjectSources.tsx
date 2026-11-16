@@ -190,7 +190,7 @@ export default function ProjectSources() {
         </Typography>
       </Box>
 
-      <Stack spacing={1.5} sx={{ p: { xs: 2, sm: 2.5 }, border: 1, borderColor: 'divider', borderRadius: '18px', bgcolor: 'background.paper' }}>
+      <Stack spacing={1.5} sx={{ p: { xs: 2, sm: 2.5 }, border: 1, borderColor: 'divider', borderRadius: '12px', bgcolor: 'background.paper' }}>
         <Typography variant="h2">
           {fa.sources.list}
         </Typography>
@@ -233,7 +233,7 @@ export default function ProjectSources() {
       </Stack>
 
 
-      <Stack spacing={1.5} sx={{ p: { xs: 2, sm: 2.5 }, border: 1, borderColor: 'divider', borderRadius: '18px', bgcolor: 'background.paper' }}>
+      <Stack spacing={1.5} sx={{ p: { xs: 2, sm: 2.5 }, border: 1, borderColor: 'divider', borderRadius: '12px', bgcolor: 'background.paper' }}>
         <Typography variant="h2">
           {fa.sources.settings}
         </Typography>

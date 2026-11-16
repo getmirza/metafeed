@@ -9,6 +9,7 @@ const paths = {
   share: 'M4 12v6a2 2 0 002 2h12a2 2 0 002-2v-6M12 3v12M8 7l4-4 4 4',
   tune: 'M4 7h10M18 7h2M4 17h4M12 17h8M14 5v4M8 15v4',
   back: 'M9 6l6 6-6 6',
+  forward: 'M15 6l-6 6 6 6',
   external: 'M14 4h6v6M20 4l-9 9M18 14v4a2 2 0 01-2 2H6a2 2 0 01-2-2V8a2 2 0 012-2h4',
   spark: 'M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3z',
   lock: 'M7 11V8a5 5 0 0110 0v3M5.5 11h13v9h-13z',

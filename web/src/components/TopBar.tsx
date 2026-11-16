@@ -3,7 +3,6 @@ import Box from '@mui/material/Box'
 import Typography from '@mui/material/Typography'
 import { Link } from 'react-router'
 import { fa } from '../fa'
-import { brand } from '../theme'
 
 export default function TopBar({ userName }: { userName?: string }) {
   return (
@@ -14,7 +13,7 @@ export default function TopBar({ userName }: { userName?: string }) {
         top: 0,
         zIndex: 10,
         backdropFilter: 'saturate(180%) blur(12px)',
-        bgcolor: 'rgba(var(--mui-palette-background-defaultChannel) / 0.82)',
+        bgcolor: 'background.paper',
         borderBottom: 1,
         borderColor: 'divider',
       }}
@@ -31,7 +30,7 @@ export default function TopBar({ userName }: { userName?: string }) {
           </Typography>
           <Typography
             component="span"
-            sx={{ fontSize: '0.7rem', fontWeight: 700, color: 'primary.main', border: 1, borderColor: 'primary.main', borderRadius: 999, px: 0.9, lineHeight: 1.7 }}
+            sx={{ fontSize: '0.75rem', fontWeight: 700, color: 'primary.dark', bgcolor: 'primary.lighter', borderRadius: '6px', px: 1, lineHeight: '20px' }}
           >
             {fa.beta}
           </Typography>
@@ -39,13 +38,12 @@ export default function TopBar({ userName }: { userName?: string }) {
         {userName && (
           <Avatar
             title={userName}
-            sx={{ width: 34, height: 34, fontSize: '0.95rem', fontWeight: 700, background: brand.gradient, color: '#fff' }}
+            sx={{ width: 34, height: 34, fontSize: '0.95rem', fontWeight: 700, bgcolor: 'primary.lighter', color: 'primary.dark' }}
           >
             {userName.trim().charAt(0).toUpperCase()}
           </Avatar>
         )}
       </Box>
-      <Box sx={{ height: 2, background: brand.gradient, opacity: 0.85 }} />
     </Box>
   )
 }

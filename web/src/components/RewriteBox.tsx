@@ -12,6 +12,7 @@ import Typography from '@mui/material/Typography'
 import { type FormEvent, useState } from 'react'
 import { api } from '../api'
 import { fa } from '../fa'
+import { readingText } from '../theme'
 import { useAction } from '../useAction'
 
 type RewriteFormat = 'short' | 'thread' | 'note'
@@ -95,8 +96,8 @@ export default function RewriteBox({
       </Button>
       {action.error && <Alert severity="error">{action.error}</Alert>}
       {result && (
-        <Stack spacing={0.75} aria-live="polite" sx={{ p: 1.75, borderRadius: '12px', bgcolor: 'action.hover' }}>
-          <Typography sx={{ lineHeight: 2, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{result}</Typography>
+        <Stack spacing={0.75} aria-live="polite" sx={{ p: 2, borderRadius: '8px', bgcolor: 'action.hover' }}>
+          <Typography sx={{ ...readingText, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{result}</Typography>
           <Button
             type="button"
             variant="text"

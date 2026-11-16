@@ -4,7 +4,7 @@ import { ThemeProvider } from '@mui/material/styles'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter } from 'react-router'
-import 'vazirmatn/Vazirmatn-Variable-font-face.css'
+import '@fontsource-variable/estedad'
 import App from './App'
 import { rtlCache, theme } from './theme'
 
