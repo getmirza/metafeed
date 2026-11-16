@@ -29,6 +29,7 @@ class Settings:
     usso_base_url: str = "https://sso.getmirza.ir"
     auth_fake_user: str | None = None
     env: str = "development"
+    web_dist: str = "/app/web/dist"
 
     @property
     def real_llm(self) -> bool:
@@ -73,6 +74,7 @@ def load_settings(env: dict[str, str] | None = None) -> Settings:
         usso_base_url=(e.get("METAFEED_USSO_BASE_URL") or "https://sso.getmirza.ir").rstrip("/"),
         auth_fake_user=e.get("METAFEED_AUTH_FAKE_USER") or None,
         env=e.get("METAFEED_ENV", "development"),
+        web_dist=e.get("METAFEED_WEB_DIST") or "/app/web/dist",
         user_agent=e.get(
             "METAFEED_USER_AGENT",
             "metafeed/0.2 (feed reader; +https://github.com/getmirza/metafeed)",

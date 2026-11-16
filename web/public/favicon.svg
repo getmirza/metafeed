@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="متافید">
+  <!-- Same family as Mirza Qalam and the Mirza keyboard: dark squircle #0C1322, round bars in
+       Mirza's five colours (#075DF0 #049AFD #14C5E4 #09D0CB #13D8B8), bar width 51.4. -->
+  <path fill="#0C1322" d="M116,0 L396,0 C460,0 512,52 512,116 L512,396 C512,460 460,512 396,512 L116,512 C52,512 0,460 0,396 L0,116 C0,52 52,0 116,0 Z"/>
+  <!-- One chosen item, then three feed lines put in order, stepping up like stairs. -->
+  <circle cx="138" cy="152" r="34" fill="#075DF0"/>
+  <rect x="216" y="126" width="220" height="52" rx="26" fill="#049AFD"/>
+  <rect x="146" y="230" width="290" height="52" rx="26" fill="#14C5E4"/>
+  <rect x="76" y="334" width="360" height="52" rx="26" fill="#13D8B8"/>
+</svg>

@@ -1,0 +1,45 @@
+import { render, screen } from '@testing-library/react'
+import { MemoryRouter } from 'react-router'
+import { afterEach, expect, test, vi } from 'vitest'
+import App from './App'
+import { fa } from './fa'
+
+function mockMe(status: number, body: unknown) {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn().mockResolvedValue(new Response(JSON.stringify(body), { status })),
+  )
+}
+
+function renderAt(path = '/') {
+  return render(
+    <MemoryRouter initialEntries={[path]}>
+      <App />
+    </MemoryRouter>,
+  )
+}
+
+afterEach(() => vi.unstubAllGlobals())
+
+test('shows the sign-in screen on 401 from /me', async () => {
+  mockMe(401, { error: 'unauthenticated', message: 'x' })
+  renderAt()
+  const link = await screen.findByRole('link', { name: fa.signIn.button })
+  const href = link.getAttribute('href') ?? ''
+  expect(href).toContain('/login?callback=')
+  expect(href).toContain(encodeURIComponent(window.location.href))
+})
+
+test('shows the user name and home on 200 from /me', async () => {
+  mockMe(200, { id: 'u1', name: 'علی' })
+  renderAt()
+  expect(await screen.findByText('علی')).toBeInTheDocument()
+  expect(screen.getByText(fa.home.placeholder)).toBeInTheDocument()
+  expect(screen.queryByText(fa.signIn.button)).toBeNull()
+})
+
+test('shows not found for an unknown route when signed in', async () => {
+  mockMe(200, { id: 'u1', name: 'علی' })
+  renderAt('/nope')
+  expect(await screen.findByText(fa.notFound.title)).toBeInTheDocument()
+})

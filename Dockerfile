@@ -1,3 +1,10 @@
+FROM oven/bun:1 AS web
+WORKDIR /web
+COPY web/package.json web/bun.lock ./
+RUN bun install --frozen-lockfile
+COPY web ./
+RUN bun run build
+
 FROM python:3.12-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
@@ -16,6 +23,7 @@ RUN uv sync --frozen --no-install-project
 COPY src ./src
 COPY seeds ./seeds
 COPY tests ./tests
+COPY --from=web /web/dist ./web/dist
 RUN uv sync --frozen
 
 USER metafeed

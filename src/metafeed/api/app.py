@@ -4,11 +4,13 @@ import re
 import time
 import uuid
 from collections.abc import Callable
+from pathlib import Path
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, FastAPI, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
 from pymongo.database import Database
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
@@ -88,5 +90,20 @@ def create_app(
         return {"id": user.id, "name": user.name}
 
     app.include_router(router)
+
+    dist = Path(settings.web_dist)
+    if (dist / "index.html").is_file():
+        if (dist / "assets").is_dir():
+            app.mount("/assets", StaticFiles(directory=dist / "assets"), name="assets")
+
+        @app.get("/{path:path}", include_in_schema=False)
+        def web_app(path: str):
+            if path == "api" or path.startswith("api/"):
+                raise StarletteHTTPException(404)
+            file = (dist / path).resolve()
+            if path and file.is_file() and file.is_relative_to(dist.resolve()):
+                return FileResponse(file)
+            return FileResponse(dist / "index.html")
+
     app.state.current_user = current_user
     return app
