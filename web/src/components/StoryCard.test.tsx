@@ -1,5 +1,6 @@
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { useState } from 'react'
 import { afterEach, expect, test, vi } from 'vitest'
 import { fa } from '../fa'
 import { mockApi } from '../testing'
@@ -42,7 +43,12 @@ test('reaction calls the API once, reports the result, and a double tap sends on
   })
   const onChange = vi.fn()
   const user = userEvent.setup()
-  render(<StoryCard projectId="p1" entry={entry} onChange={onChange} />)
+  // Like the real Feed page: the parent stores the updated entry, so the card disables itself.
+  function Parent() {
+    const [current, setCurrent] = useState(entry)
+    return <StoryCard projectId="p1" entry={current} onChange={(e) => (onChange(e), setCurrent(e))} />
+  }
+  render(<Parent />)
   const button = screen.getByRole('button', { name: fa.feed.add })
   await Promise.all([user.click(button), user.click(button)])
   await waitFor(() => expect(onChange).toHaveBeenCalledTimes(1))
