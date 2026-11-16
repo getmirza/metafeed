@@ -10,7 +10,7 @@ from pathlib import Path
 import typer
 
 from metafeed.config import Settings, load_settings
-from metafeed.db import connect, ensure_indexes
+from metafeed.db import connect, ensure_indexes, worker_heartbeat_age_s
 from metafeed.export import feed_markdown
 from metafeed.log import log_event
 from metafeed.projects import (
@@ -72,6 +72,12 @@ def worker() -> None:
     llm = build_llm(settings)
     next_cycle = time.monotonic()
     while True:
+        try:
+            db.heartbeat.update_one(
+                {"_id": "worker"}, {"$set": {"at": datetime.now(UTC)}}, upsert=True
+            )
+        except Exception as exc:  # noqa: BLE001  keep the worker alive when Mongo is unavailable
+            log_event(None, "worker", "heartbeat_error", error=type(exc).__name__)
         if time.monotonic() >= next_cycle:
             try:
                 code = _run_once(settings, None)
@@ -138,6 +144,25 @@ def react_cmd(
 def status(limit: int = typer.Option(5, "--limit")) -> None:
     """Summarise the last runs, their LLM cost, and failing sources."""
     db = connect(load_settings())
+    request_counts = {
+        row["_id"]: row["count"]
+        for row in db.run_requests.aggregate([{"$group": {"_id": "$status", "count": {"$sum": 1}}}])
+    }
+    typer.echo(
+        "RUN REQUESTS "
+        + " ".join(
+            f"{request_status}={request_counts.get(request_status, 0)}"
+            for request_status in ("queued", "running", "done", "failed")
+        )
+    )
+    today = datetime.now(UTC).date().isoformat()
+    typer.echo(
+        f"USER CALLS total={db.user_calls.count_documents({})} "
+        f"today={db.user_calls.count_documents({'day': today})}"
+    )
+    heartbeat_age = worker_heartbeat_age_s(db, datetime.now(UTC))
+    heartbeat_text = "missing" if heartbeat_age is None else f"{heartbeat_age:.1f}"
+    typer.echo(f"WORKER heartbeat_age_s={heartbeat_text}")
     for job in db.jobs.find({"kind": "run"}).sort("started_at", -1).limit(limit):
         typer.echo(
             f"{job['_id']}  {job.get('status')}  started {job.get('started_at')}  "

@@ -1,0 +1,83 @@
+# Only the owner starts this stack on the real host.
+name: metafeed-test
+
+services:
+  mongo:
+    image: mongo:7.0
+    restart: unless-stopped
+    mem_limit: 640m
+    command: ["mongod", "--wiredTigerCacheSizeGB", "0.25", "--bind_ip_all"]
+    volumes:
+      - mongo-data:/data/db
+    networks: [internal]
+
+  api:
+    build: .
+    image: metafeed:${METAFEED_IMAGE_TAG:-test}
+    command: ["metafeed", "serve"]
+    restart: unless-stopped
+    mem_limit: 384m
+    depends_on: [mongo]
+    environment:
+      METAFEED_ENV: production
+      METAFEED_MONGO_URI: mongodb://mongo:27017
+      METAFEED_MONGO_DB: metafeed
+      # LLM settings come from the caller's environment. Do not put secret values here.
+      METAFEED_LLM_BASE_URL: ${METAFEED_LLM_BASE_URL:-}
+      METAFEED_LLM_API_KEY: ${METAFEED_LLM_API_KEY:-}
+      METAFEED_LLM_MODEL: ${METAFEED_LLM_MODEL:-cheap-model}
+      METAFEED_LLM_REASONING_EFFORT: ${METAFEED_LLM_REASONING_EFFORT:-}
+      METAFEED_LLM_PRICE_IN_PER_MTOK: ${METAFEED_LLM_PRICE_IN_PER_MTOK:-0}
+      METAFEED_LLM_PRICE_OUT_PER_MTOK: ${METAFEED_LLM_PRICE_OUT_PER_MTOK:-0}
+      METAFEED_RUN_BUDGET_USD: ${METAFEED_RUN_BUDGET_USD:-0.20}
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health', timeout=2)",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.metafeed.entrypoints=web
+      - traefik.http.routers.metafeed.rule=Host(`feed.uln.me`)
+      - traefik.http.routers.metafeed.middlewares=force-https
+      - traefik.http.routers.metafeed-secure.entrypoints=websecure
+      - traefik.http.routers.metafeed-secure.rule=Host(`feed.uln.me`)
+      - traefik.http.routers.metafeed-secure.tls=true
+      - traefik.http.routers.metafeed-secure.tls.certresolver=letsencrypt
+      - traefik.http.services.metafeed.loadbalancer.server.port=8000
+      - traefik.docker.network=traefik-net
+    networks: [internal, traefik-net]
+
+  worker:
+    image: metafeed:${METAFEED_IMAGE_TAG:-test}
+    command: ["metafeed", "worker"]
+    restart: unless-stopped
+    mem_limit: 384m
+    depends_on: [mongo]
+    environment:
+      METAFEED_ENV: production
+      METAFEED_MONGO_URI: mongodb://mongo:27017
+      METAFEED_MONGO_DB: metafeed
+      # LLM settings come from the caller's environment. Do not put secret values here.
+      METAFEED_LLM_BASE_URL: ${METAFEED_LLM_BASE_URL:-}
+      METAFEED_LLM_API_KEY: ${METAFEED_LLM_API_KEY:-}
+      METAFEED_LLM_MODEL: ${METAFEED_LLM_MODEL:-cheap-model}
+      METAFEED_LLM_REASONING_EFFORT: ${METAFEED_LLM_REASONING_EFFORT:-}
+      METAFEED_LLM_PRICE_IN_PER_MTOK: ${METAFEED_LLM_PRICE_IN_PER_MTOK:-0}
+      METAFEED_LLM_PRICE_OUT_PER_MTOK: ${METAFEED_LLM_PRICE_OUT_PER_MTOK:-0}
+      METAFEED_RUN_BUDGET_USD: ${METAFEED_RUN_BUDGET_USD:-0.20}
+    networks: [internal]
+
+networks:
+  internal: {}
+  traefik-net: {external: true}
+
+volumes:
+  mongo-data: {}

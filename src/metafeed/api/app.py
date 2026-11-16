@@ -4,6 +4,7 @@ import re
 import time
 import uuid
 from collections.abc import Callable
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Annotated
 
@@ -11,7 +12,9 @@ from fastapi import APIRouter, Depends, FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
+from pymongo import DESCENDING, timeout
 from pymongo.database import Database
+from pymongo.errors import PyMongoError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from metafeed.api.ask import build_ask_router
@@ -21,6 +24,7 @@ from metafeed.api.projects import build_projects_router
 from metafeed.api.rewrite import build_rewrite_router
 from metafeed.api.runs import build_runs_router
 from metafeed.config import Settings
+from metafeed.db import worker_heartbeat_age_s
 from metafeed.log import log_event
 
 MESSAGES = {
@@ -93,8 +97,45 @@ def create_app(
     router = APIRouter(prefix="/api/v1")
 
     @router.get("/health")
-    def health() -> dict:
-        return {"status": "ok"}
+    def health() -> JSONResponse:
+        now = datetime.now(UTC)
+        try:
+            with timeout(1):
+                db.command("ping")
+                heartbeat_age = worker_heartbeat_age_s(db, now)
+                last_job = db.jobs.find_one(
+                    {"kind": "run", "ended_at": {"$exists": True}},
+                    {"ended_at": 1},
+                    sort=[("ended_at", DESCENDING)],
+                )
+        except PyMongoError:
+            return JSONResponse(
+                {
+                    "status": "unhealthy",
+                    "mongo": False,
+                    "last_job_finished_at": None,
+                    "worker_heartbeat_age_s": None,
+                },
+                status_code=503,
+            )
+        last_finished = None
+        if last_job is not None:
+            last_finished_at = last_job["ended_at"]
+            if last_finished_at.tzinfo is None:
+                last_finished_at = last_finished_at.replace(tzinfo=UTC)
+            last_finished = last_finished_at.isoformat()
+        heartbeat_is_fresh = (
+            heartbeat_age is not None and heartbeat_age <= 2 * settings.worker_interval_hours * 3600
+        )
+        return JSONResponse(
+            {
+                "status": "ok" if heartbeat_is_fresh else "unhealthy",
+                "mongo": True,
+                "last_job_finished_at": last_finished,
+                "worker_heartbeat_age_s": heartbeat_age,
+            },
+            status_code=200 if heartbeat_is_fresh else 503,
+        )
 
     @router.get("/me")
     def me(user: Annotated[CurrentUser, Depends(current_user)]) -> dict:
