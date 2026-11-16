@@ -62,6 +62,17 @@ test('after a reaction the state shows and both buttons are disabled', () => {
   expect(screen.getByText(fa.feed.rejected)).toBeInTheDocument()
   expect(screen.getByRole('button', { name: fa.feed.add })).toBeDisabled()
   expect(screen.getByRole('button', { name: fa.feed.reject })).toBeDisabled()
+  expect(screen.queryByRole('button', { name: fa.rewrite.open })).toBeNull()
+})
+
+test('only an added story offers rewriting', () => {
+  const { rerender } = render(
+    <StoryCard projectId="p1" entry={{ ...entry, reaction: null }} onChange={() => {}} />,
+  )
+  expect(screen.queryByRole('button', { name: fa.rewrite.open })).toBeNull()
+
+  rerender(<StoryCard projectId="p1" entry={{ ...entry, reaction: 'add' }} onChange={() => {}} />)
+  expect(screen.getByRole('button', { name: fa.rewrite.open })).toBeInTheDocument()
 })
 
 test('shows the API error near the buttons and keeps them usable', async () => {

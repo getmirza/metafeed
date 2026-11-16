@@ -70,6 +70,16 @@ export const fa = {
     questionHelp: 'بین ۵ تا ۳۰۰ نویسه',
     send: 'فرستادن پرسش',
   },
+  rewrite: {
+    open: 'بازآفرینی',
+    format: 'قالب',
+    formats: { short: 'کوتاه', thread: 'رشته', note: 'یادداشت' },
+    take: 'برداشت من',
+    takeHelp: 'اختیاری، حداکثر ۳۰۰ نویسه',
+    make: 'ساختن',
+    copy: 'کپی',
+    copied: 'کپی شد',
+  },
   feed: {
     why: 'چرا اینجاست',
     outside: 'پیشنهاد از بیرون پروژه',
