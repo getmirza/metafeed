@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 
 from pymongo import ASCENDING, MongoClient, ReturnDocument
 from pymongo.database import Database
@@ -49,6 +49,16 @@ def ensure_indexes(db: Database) -> None:
         unique=True,
         partialFilterExpression={"open": True},
     )
+
+
+def worker_heartbeat_age_s(db: Database, now: datetime) -> float | None:
+    heartbeat = db.heartbeat.find_one({"_id": "worker"}, {"at": 1})
+    if heartbeat is None:
+        return None
+    at = heartbeat["at"]
+    if at.tzinfo is None:
+        at = at.replace(tzinfo=UTC)
+    return max(0.0, (now - at).total_seconds())
 
 
 def acquire_lock(db: Database, owner: str, now: datetime, ttl: timedelta) -> bool:

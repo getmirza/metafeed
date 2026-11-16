@@ -1,4 +1,5 @@
 import json
+from datetime import UTC, datetime
 
 import pytest
 from fastapi.testclient import TestClient
@@ -18,9 +19,15 @@ def no_session(request):
 
 
 def test_health_is_open(db):
+    db.heartbeat.insert_one({"_id": "worker", "at": datetime.now(UTC)})
     r = client_for(db, usso=no_session).get("/api/v1/health")
     assert r.status_code == 200
-    assert r.json() == {"status": "ok"}
+    assert r.json() == {
+        "status": "ok",
+        "mongo": True,
+        "last_job_finished_at": None,
+        "worker_heartbeat_age_s": pytest.approx(0, abs=1),
+    }
 
 
 def test_me_without_session_is_401_json(db):
