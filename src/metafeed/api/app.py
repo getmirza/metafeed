@@ -15,6 +15,7 @@ from pymongo.database import Database
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from metafeed.api.auth import CurrentUser, make_current_user
+from metafeed.api.feed import build_feed_router
 from metafeed.api.projects import build_projects_router
 from metafeed.api.runs import build_runs_router
 from metafeed.config import Settings
@@ -97,6 +98,7 @@ def create_app(
 
     app.include_router(router)
     app.include_router(build_projects_router(current_user))
+    app.include_router(build_feed_router(current_user))
     app.include_router(build_runs_router(current_user))
 
     # Keep every API router ABOVE this line: the web app catch-all below must be the last route.
