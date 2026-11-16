@@ -14,6 +14,7 @@ from fastapi.staticfiles import StaticFiles
 from pymongo.database import Database
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from metafeed.api.ask import build_ask_router
 from metafeed.api.auth import CurrentUser, make_current_user
 from metafeed.api.feed import build_feed_router
 from metafeed.api.projects import build_projects_router
@@ -30,6 +31,8 @@ MESSAGES = {
     "too_many_sources": "هر پروژه حداکثر ۳۰ منبع می‌تواند داشته باشد.",
     "url_not_allowed": "این نشانی مجاز نیست. یک نشانی http یا https عمومی وارد کنید.",
     "run_limit": "برای هر پروژه در هر روز حداکثر ۳ بار می‌توانید ساخت فید را درخواست کنید.",
+    "daily_limit": "سهمیهٔ روزانهٔ شما تمام شده است. فردا دوباره تلاش کنید.",
+    "llm_failed": "پاسخ‌گویی با مشکل روبه‌رو شد. کمی بعد دوباره تلاش کنید.",
     "internal_error": "مشکلی پیش آمد. کمی بعد دوباره تلاش کنید.",
 }
 STATUS_CODES = {401: "unauthenticated", 404: "not_found", 405: "method_not_allowed"}
@@ -100,6 +103,7 @@ def create_app(
     app.include_router(build_projects_router(current_user))
     app.include_router(build_feed_router(current_user))
     app.include_router(build_runs_router(current_user))
+    app.include_router(build_ask_router(current_user, settings))
 
     # Keep every API router ABOVE this line: the web app catch-all below must be the last route.
     dist = Path(settings.web_dist)

@@ -30,6 +30,7 @@ test('shows title, summary, why line, outside chip and a safe external link', ()
   expect(link).toHaveAttribute('href', 'https://a.example/x')
   expect(link).toHaveAttribute('target', '_blank')
   expect(link).toHaveAttribute('rel', 'noopener noreferrer')
+  expect(screen.getByRole('link', { name: fa.ask.open })).toBeInTheDocument()
 })
 
 test('no outside chip for an own-feed story', () => {

@@ -64,6 +64,12 @@ export const fa = {
     allProjects: 'همهٔ پروژه‌ها',
   },
   project: { sources: 'منابع و تنظیمات', dayLabel: 'روز' },
+  ask: {
+    open: 'بپرس',
+    question: 'پرسش شما',
+    questionHelp: 'بین ۵ تا ۳۰۰ نویسه',
+    send: 'فرستادن پرسش',
+  },
   feed: {
     why: 'چرا اینجاست',
     outside: 'پیشنهاد از بیرون پروژه',
