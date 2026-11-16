@@ -45,15 +45,15 @@ services:
     labels:
       - traefik.enable=true
       - traefik.http.routers.metafeed.entrypoints=web
-      - traefik.http.routers.metafeed.rule=Host(`feed.uln.me`)
+      - traefik.http.routers.metafeed.rule=Host(`feed.getmirza.ir`)
       - traefik.http.routers.metafeed.middlewares=force-https
       - traefik.http.routers.metafeed-secure.entrypoints=websecure
-      - traefik.http.routers.metafeed-secure.rule=Host(`feed.uln.me`)
+      - traefik.http.routers.metafeed-secure.rule=Host(`feed.getmirza.ir`)
       - traefik.http.routers.metafeed-secure.tls=true
       - traefik.http.routers.metafeed-secure.tls.certresolver=letsencrypt
       - traefik.http.services.metafeed.loadbalancer.server.port=8000
       - traefik.docker.network=traefik-net
-    networks: [internal, traefik-net]
+    networks: [internal, traefik-net, llm]
 
   worker:
     image: metafeed:${METAFEED_IMAGE_TAG:-test}
@@ -73,11 +73,15 @@ services:
       METAFEED_LLM_PRICE_IN_PER_MTOK: ${METAFEED_LLM_PRICE_IN_PER_MTOK:-0}
       METAFEED_LLM_PRICE_OUT_PER_MTOK: ${METAFEED_LLM_PRICE_OUT_PER_MTOK:-0}
       METAFEED_RUN_BUDGET_USD: ${METAFEED_RUN_BUDGET_USD:-0.20}
-    networks: [internal]
+    networks: [internal, llm]
 
 networks:
   internal: {}
   traefik-net: {external: true}
+  # The LLM gateway's Docker network, from the caller's environment.
+  llm:
+    external: true
+    name: ${METAFEED_LLM_NETWORK:?set METAFEED_LLM_NETWORK to the gateway network name}
 
 volumes:
   mongo-data: {}

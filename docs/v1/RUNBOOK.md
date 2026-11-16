@@ -13,7 +13,7 @@ Only the service owner starts this stack on the real host.
    ```bash
    export METAFEED_LLM_BASE_URL METAFEED_LLM_API_KEY METAFEED_LLM_MODEL
    export METAFEED_LLM_REASONING_EFFORT METAFEED_LLM_PRICE_IN_PER_MTOK
-   export METAFEED_LLM_PRICE_OUT_PER_MTOK METAFEED_RUN_BUDGET_USD
+   export METAFEED_LLM_PRICE_OUT_PER_MTOK METAFEED_RUN_BUDGET_USD METAFEED_LLM_NETWORK
    ```
 
    Expected result: Docker Compose can read the settings from the shell.
@@ -37,7 +37,7 @@ Only the service owner starts this stack on the real host.
 5. Check the health endpoint.
 
    ```bash
-   curl -i https://feed.uln.me/api/v1/health
+   curl -i https://feed.getmirza.ir/api/v1/health
    ```
 
    Expected result: The response is HTTP 200 and `status` is `ok`.
@@ -81,7 +81,7 @@ Only the service owner starts this stack on the real host.
 4. Check the health endpoint.
 
    ```bash
-   curl -i https://feed.uln.me/api/v1/health
+   curl -i https://feed.getmirza.ir/api/v1/health
    ```
 
    Expected result: The response is HTTP 200 and `status` is `ok`.
@@ -99,7 +99,7 @@ Only the service owner starts this stack on the real host.
 2. Check the health endpoint.
 
    ```bash
-   curl -i https://feed.uln.me/api/v1/health
+   curl -i https://feed.getmirza.ir/api/v1/health
    ```
 
    Expected result: The response is HTTP 200 and `status` is `ok`.

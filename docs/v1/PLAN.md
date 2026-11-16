@@ -32,7 +32,7 @@ only where a task says so.
 | LLM | Only through `metafeed.llm` with the budget guard. A user-triggered call (ask, rewrite) has its own cap `METAFEED_USER_CALL_BUDGET_USD` (default 0.01) and a per-user daily count cap `METAFEED_USER_CALLS_PER_DAY` (default 30). |
 | Text | All user-facing text Persian, in `web/src/fa.ts`. No English in the UI. Keep half-spaces. |
 | Copyright | A rewrite is a short summary in new words plus a link to the source. Never show or return the full text of a source article. |
-| Test address | `feed.uln.me` on `uln`. Production address `feed.getmirza.ir` is a later, separate owner decision. |
+| Test address | `feed.getmirza.ir` on `uln` (owner, 2026-11-16). The Mirza sign-in cookie is set for the parent domain `getmirza.ir`, so it does not reach `uln.me`. |
 
 ## Rules for every task
 
