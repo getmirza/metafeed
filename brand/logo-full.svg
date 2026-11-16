@@ -1,16 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 232 64" role="img" aria-label="متافید">
-  <defs>
-    <linearGradient id="mf-gf" x1="176" y1="6" x2="224" y2="58" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#075DF0"/>
-      <stop offset="1" stop-color="#13D8B8"/>
-    </linearGradient>
-  </defs>
-  <g transform="translate(168 0)">
-    <rect width="64" height="64" rx="16" fill="url(#mf-gf)"/>
-    <rect x="34" y="15" width="16" height="8" rx="4" fill="#fff"/>
-    <rect x="24" y="28" width="26" height="8" rx="4" fill="#fff" fill-opacity=".78"/>
-    <rect x="14" y="41" width="36" height="8" rx="4" fill="#fff" fill-opacity=".52"/>
-    <circle cx="22" cy="19" r="4" fill="#fff"/>
+  <g transform="translate(168 0) scale(0.125)">
+    <path fill="#0C1322" d="M116,0 L396,0 C460,0 512,52 512,116 L512,396 C512,460 460,512 396,512 L116,512 C52,512 0,460 0,396 L0,116 C0,52 52,0 116,0 Z"/>
+    <circle cx="138" cy="152" r="34" fill="#075DF0"/>
+    <rect x="216" y="126" width="220" height="52" rx="26" fill="#049AFD"/>
+    <rect x="146" y="230" width="290" height="52" rx="26" fill="#14C5E4"/>
+    <rect x="76" y="334" width="360" height="52" rx="26" fill="#13D8B8"/>
   </g>
   <!-- Wordmark is live text (Vazirmatn). Convert to outlines once the product name is final. -->
   <text x="152" y="45" text-anchor="start" direction="rtl" font-family="Vazirmatn, Vazir, Tahoma, sans-serif"
