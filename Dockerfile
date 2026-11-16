@@ -3,7 +3,9 @@ WORKDIR /web
 COPY web/package.json web/bun.lock ./
 RUN bun install --frozen-lockfile
 COPY web ./
-RUN bun run build
+# Served under getmirza.ir/feed/ so the Mirza sign-in cookie (host getmirza.ir) reaches the API.
+ARG METAFEED_WEB_BASE=/feed/
+RUN bun run build --base=$METAFEED_WEB_BASE
 
 FROM python:3.12-slim
 

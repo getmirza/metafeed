@@ -9,7 +9,7 @@ export class ApiError extends Error {
 }
 
 export async function api<T = unknown>(path: string, options: RequestInit = {}): Promise<T> {
-  const res = await fetch('/api/v1' + path, { ...options, credentials: 'include' })
+  const res = await fetch(import.meta.env.BASE_URL + 'api/v1' + path, { ...options, credentials: 'include' })
   const text = await res.text()
   let body: { error?: string; message?: string } | null
   try {

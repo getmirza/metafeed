@@ -44,13 +44,28 @@ services:
       start_period: 30s
     labels:
       - traefik.enable=true
+      # The app lives at getmirza.ir/feed/ so the Mirza sign-in cookie (host-only on getmirza.ir) reaches it.
       - traefik.http.routers.metafeed.entrypoints=web
-      - traefik.http.routers.metafeed.rule=Host(`feed.getmirza.ir`)
+      - traefik.http.routers.metafeed.rule=Host(`getmirza.ir`) && (Path(`/feed`) || PathPrefix(`/feed/`))
+      - traefik.http.routers.metafeed.priority=1000
       - traefik.http.routers.metafeed.middlewares=force-https
       - traefik.http.routers.metafeed-secure.entrypoints=websecure
-      - traefik.http.routers.metafeed-secure.rule=Host(`feed.getmirza.ir`)
+      - traefik.http.routers.metafeed-secure.rule=Host(`getmirza.ir`) && (Path(`/feed`) || PathPrefix(`/feed/`))
+      - traefik.http.routers.metafeed-secure.priority=1000
       - traefik.http.routers.metafeed-secure.tls=true
       - traefik.http.routers.metafeed-secure.tls.certresolver=letsencrypt
+      - traefik.http.routers.metafeed-secure.middlewares=metafeed-slash,metafeed-strip
+      - "traefik.http.middlewares.metafeed-slash.redirectregex.regex=^https://getmirza\\.ir/feed$$"
+      - traefik.http.middlewares.metafeed-slash.redirectregex.replacement=https://getmirza.ir/feed/
+      - traefik.http.middlewares.metafeed-strip.stripprefix.prefixes=/feed
+      # The first test address sends people to the new one.
+      - traefik.http.routers.metafeed-old.entrypoints=websecure
+      - traefik.http.routers.metafeed-old.rule=Host(`feed.getmirza.ir`)
+      - traefik.http.routers.metafeed-old.tls=true
+      - traefik.http.routers.metafeed-old.tls.certresolver=letsencrypt
+      - traefik.http.routers.metafeed-old.middlewares=metafeed-old-redirect
+      - "traefik.http.middlewares.metafeed-old-redirect.redirectregex.regex=^https://feed\\.getmirza\\.ir/(.*)"
+      - "traefik.http.middlewares.metafeed-old-redirect.redirectregex.replacement=https://getmirza.ir/feed/$${1}"
       - traefik.http.services.metafeed.loadbalancer.server.port=8000
       - traefik.docker.network=traefik-net
     networks: [internal, traefik-net, llm]

@@ -26,8 +26,8 @@ test('shows the sign-in screen on 401 from /me', async () => {
   renderAt()
   const link = await screen.findByRole('link', { name: fa.signIn.button })
   const href = link.getAttribute('href') ?? ''
-  expect(href).toContain('/login?callback=')
-  expect(href).toContain(encodeURIComponent(window.location.href))
+  // The Mirza sign-in page on the same host, coming back to this page.
+  expect(href).toBe(`/auth/sign-in?returnTo=${encodeURIComponent(window.location.pathname + window.location.search)}`)
 })
 
 test('shows the user name and home on 200 from /me', async () => {
