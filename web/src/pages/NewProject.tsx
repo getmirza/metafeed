@@ -177,9 +177,9 @@ export default function NewProject() {
                   pr: 0.5,
                   py: 0.25,
                   border: 1,
-                  borderRadius: 999,
+                  borderRadius: '8px',
                   borderColor: on ? 'primary.main' : 'divider',
-                  bgcolor: on ? 'rgba(7, 93, 240, 0.08)' : 'background.paper',
+                  bgcolor: on ? 'primary.lighter' : 'background.paper',
                   '& .MuiFormControlLabel-label': { fontSize: '0.875rem', fontWeight: on ? 700 : 500 },
                 }}
               />

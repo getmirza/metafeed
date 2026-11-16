@@ -13,7 +13,7 @@ import Typography from '@mui/material/Typography'
 import { useState } from 'react'
 import { api } from '../api'
 import { fa } from '../fa'
-import { brand } from '../theme'
+import { readingText } from '../theme'
 import { useAction } from '../useAction'
 import AskBox from './AskBox'
 import Icon from './Icon'
@@ -33,7 +33,6 @@ export type Entry = {
 
 const dateFormat = new Intl.DateTimeFormat('fa-IR', { day: 'numeric', month: 'long' })
 const relative = new Intl.RelativeTimeFormat('fa', { numeric: 'auto' })
-const AVATAR_COLORS = [brand.blue, brand.sky, '#0EA5C6', '#0BA89A', '#6D5BD0', '#D9467A']
 const LONG_SUMMARY = 330
 
 function when(value: string | null): string | null {
@@ -46,11 +45,6 @@ function when(value: string | null): string | null {
   return dateFormat.format(d)
 }
 
-function colorFor(name: string): string {
-  let h = 0
-  for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) >>> 0
-  return AVATAR_COLORS[h % AVATAR_COLORS.length]
-}
 
 export default function StoryCard({
   projectId,
@@ -87,15 +81,15 @@ export default function StoryCard({
     <Card
       component="article"
       sx={{
-        transition: 'opacity .2s',
+        transition: 'opacity 150ms ease-out, border-color 150ms ease-out',
         opacity: entry.reaction === 'reject' ? 0.6 : 1,
         borderColor: entry.reaction === 'add' ? 'success.main' : undefined,
       }}
     >
-      <Box sx={{ p: { xs: 2, sm: 2.5 }, pb: 1.5 }}>
+      <Box sx={{ p: { xs: 3, sm: 4 }, pb: 2 }}>
         <Stack direction="row" sx={{ alignItems: 'center', gap: 1, mb: 1.25, minWidth: 0 }}>
           {source && (
-            <Avatar sx={{ width: 26, height: 26, fontSize: '0.8rem', fontWeight: 700, bgcolor: colorFor(source) }}>
+            <Avatar sx={{ width: 26, height: 26, fontSize: '0.8rem', fontWeight: 700, bgcolor: 'primary.lighter', color: 'primary.dark' }}>
               {source.replace(/^arXiv:\s*/, '').charAt(0)}
             </Avatar>
           )}
@@ -113,7 +107,9 @@ export default function StoryCard({
               size="small"
               icon={<Icon name="spark" sx={{ fontSize: 14 }} />}
               label={fa.feed.outside}
-              sx={{ bgcolor: 'rgba(19, 216, 184, 0.14)', color: 'secondary.main', height: 24, flexShrink: 0 }}
+              color="info"
+              variant="outlined"
+              sx={{ height: 24, flexShrink: 0 }}
             />
           )}
         </Stack>
@@ -123,8 +119,8 @@ export default function StoryCard({
         </Typography>
 
         <Typography
-          color="text.secondary"
           sx={{
+            ...readingText,
             overflowWrap: 'anywhere',
             ...(long && !expanded
               ? { display: '-webkit-box', WebkitLineClamp: 5, WebkitBoxOrient: 'vertical', overflow: 'hidden' }
@@ -141,7 +137,7 @@ export default function StoryCard({
 
         <Stack
           direction="row"
-          sx={{ gap: 1, mt: 1.5, p: 1.25, borderRadius: '12px', bgcolor: 'rgba(7, 93, 240, 0.06)', alignItems: 'flex-start' }}
+          sx={{ gap: 1, mt: 1.5, p: 1.25, borderRadius: '8px', bgcolor: 'action.hover', alignItems: 'flex-start' }}
         >
           <Icon name="spark" sx={{ fontSize: 18, color: 'primary.main', mt: 0.4 }} />
           <Typography variant="body2">

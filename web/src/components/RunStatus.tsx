@@ -78,7 +78,7 @@ export default function RunStatus({ projectId, onDone }: { projectId: string; on
   return (
     <Stack
       spacing={2}
-      sx={{ alignItems: 'center', textAlign: 'center', py: 5, px: 3, border: 1, borderColor: 'divider', borderRadius: '18px', bgcolor: 'background.paper' }}
+      sx={{ alignItems: 'center', textAlign: 'center', py: 5, px: 3, border: 1, borderColor: 'divider', borderRadius: '12px', bgcolor: 'background.paper' }}
     >
       {(phase === 'loading' || phase === 'building') && (
         <>

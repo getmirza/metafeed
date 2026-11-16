@@ -54,7 +54,7 @@ export default function Projects() {
       </Stack>
 
       {!projects &&
-        [0, 1].map((i) => <Skeleton key={i} variant="rounded" height={128} sx={{ borderRadius: '18px' }} aria-label={fa.loading} />)}
+        [0, 1].map((i) => <Skeleton key={i} variant="rounded" height={128} sx={{ borderRadius: '12px' }} aria-label={fa.loading} />)}
 
       {projects?.length === 0 && (
         <Card sx={{ p: { xs: 3, sm: 5 }, textAlign: 'center' }}>
@@ -113,7 +113,7 @@ export default function Projects() {
                   color: 'primary.main',
                 }}
               >
-                <Icon name="back" sx={{ fontSize: 20, transform: 'scaleX(-1)' }} />
+                <Icon name="forward" sx={{ fontSize: 20 }} />
               </Box>
             </Stack>
           </CardActionArea>
