@@ -240,6 +240,21 @@ def projects_migrate(user: str = typer.Option("sample-user", "--user")) -> None:
     typer.echo(f"migrated {moved} profiles, refreshed {len(stale)} stories")
 
 
+@app.command()
+def serve(
+    host: str = typer.Option("0.0.0.0", "--host"),  # noqa: S104 - container; compose controls exposure
+    port: int = typer.Option(8000, "--port"),
+) -> None:
+    """Run the HTTP API."""
+    import uvicorn
+
+    from metafeed.api.app import create_app
+
+    settings = load_settings()
+    api = create_app(settings, _db(settings))
+    uvicorn.run(api, host=host, port=port, log_config=None, access_log=False)
+
+
 def main() -> None:
     sys.exit(app())
 

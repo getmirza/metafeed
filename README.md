@@ -93,6 +93,9 @@ docker compose -p metafeed-dev run --rm app sh -c 'ruff check --no-cache src tes
 | `METAFEED_OUTSIDE_MAX` | `5` | Most outside suggestions in one day's feed |
 | `METAFEED_FETCH_CATALOG` | `1` | Also fetch enabled catalog feeds (so outside suggestions exist) |
 | `METAFEED_DEDUPE_THRESHOLD` | `0.5` | MinHash Jaccard threshold for the same story |
+| `METAFEED_USSO_BASE_URL` | `https://sso.getmirza.ir` | Mirza sign-in service; JWKS at `<base>/.well-known/jwks.json` |
+| `METAFEED_AUTH_FAKE_USER` | unset | Tests and local runs only: this id is the signed-in user. Refused when `METAFEED_ENV=production`. |
+| `METAFEED_ENV` | `development` | Set `production` on any shared address |
 
 ## Data
 
