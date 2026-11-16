@@ -152,6 +152,32 @@ def add_source(
     return ps_id
 
 
+def remove_source(db: Database, project_id: str, source_ref: str) -> bool:
+    """Remove one source of a project. The shared feed or item records stay."""
+    return (
+        db.project_sources.delete_one({"_id": source_ref, "project_id": project_id}).deleted_count
+        == 1
+    )
+
+
+# Collections whose documents belong to one project. Shared `items`, `clusters`, `sources` are not.
+PROJECT_OWNED = (
+    "project_sources",
+    "reactions",
+    "judgments",
+    "feed_entries",
+    "shown",
+    "judge_usage",
+)
+
+
+def delete_project(db: Database, project_id: str) -> bool:
+    """Delete a project and only its own records."""
+    for name in PROJECT_OWNED:
+        db[name].delete_many({"project_id": project_id})
+    return db.projects.delete_one({"_id": project_id}).deleted_count == 1
+
+
 def load_projects(db: Database, path: Path, now: datetime) -> int:
     """Seed users, projects and their sources. Catalog sources are referenced by catalog id."""
     data = yaml.safe_load(path.read_text(encoding="utf-8"))
