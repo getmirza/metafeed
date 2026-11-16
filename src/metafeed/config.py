@@ -30,6 +30,8 @@ class Settings:
     auth_fake_user: str | None = None
     env: str = "development"
     web_dist: str = "/app/web/dist"
+    user_call_budget_usd: float = 0.01
+    user_calls_per_day: int = 30
 
     @property
     def real_llm(self) -> bool:
@@ -75,6 +77,8 @@ def load_settings(env: dict[str, str] | None = None) -> Settings:
         auth_fake_user=e.get("METAFEED_AUTH_FAKE_USER") or None,
         env=e.get("METAFEED_ENV", "development"),
         web_dist=e.get("METAFEED_WEB_DIST") or "/app/web/dist",
+        user_call_budget_usd=float(e.get("METAFEED_USER_CALL_BUDGET_USD", "0.01")),
+        user_calls_per_day=int(e.get("METAFEED_USER_CALLS_PER_DAY", "30")),
         user_agent=e.get(
             "METAFEED_USER_AGENT",
             "metafeed/0.2 (feed reader; +https://github.com/getmirza/metafeed)",
