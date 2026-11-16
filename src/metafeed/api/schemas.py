@@ -26,3 +26,7 @@ class ProjectPatch(BaseModel):
 class SourceCreate(BaseModel):
     kind: Literal["rss", "item"]
     url: str = Field(min_length=1, max_length=2000)
+
+
+class ReactionBody(BaseModel):
+    kind: Literal["add", "reject"]
