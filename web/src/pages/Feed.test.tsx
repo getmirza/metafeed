@@ -59,8 +59,9 @@ test('a reaction updates the card and keeps the other cards', async () => {
   await screen.findByText('خبر a')
   await user.click(screen.getAllByRole('button', { name: fa.feed.add })[0])
   expect(await screen.findByText(fa.feed.added)).toBeInTheDocument()
-  expect(screen.getAllByRole('button', { name: fa.feed.add })[0]).toBeDisabled()
-  expect(screen.getAllByRole('button', { name: fa.feed.add })[1]).toBeEnabled()
+  // Card a shows its choice instead of buttons; card b keeps its own add button.
+  expect(screen.getAllByRole('button', { name: fa.feed.add })).toHaveLength(1)
+  expect(screen.getByRole('button', { name: fa.feed.add })).toBeEnabled()
 })
 
 test('empty status shows the sentence and a link to sources, no end sentence', async () => {
