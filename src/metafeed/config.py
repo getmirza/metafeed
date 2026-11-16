@@ -26,6 +26,9 @@ class Settings:
     llm_reasoning_effort: str | None = None
     outside_max: int = 5
     fetch_catalog: bool = True
+    usso_base_url: str = "https://sso.getmirza.ir"
+    auth_fake_user: str | None = None
+    env: str = "development"
 
     @property
     def real_llm(self) -> bool:
@@ -40,6 +43,8 @@ class Settings:
             )
         if self.run_budget_usd <= 0:
             raise ValueError("METAFEED_RUN_BUDGET_USD must be positive")
+        if self.auth_fake_user and self.env == "production":
+            raise ValueError("METAFEED_AUTH_FAKE_USER must not be set when METAFEED_ENV=production")
 
     def __repr__(self) -> str:  # keep the API key out of logs and tracebacks
         return f"Settings(mongo_db={self.mongo_db!r}, llm_model={self.llm_model!r})"
@@ -65,6 +70,9 @@ def load_settings(env: dict[str, str] | None = None) -> Settings:
         llm_reasoning_effort=e.get("METAFEED_LLM_REASONING_EFFORT") or None,
         outside_max=int(e.get("METAFEED_OUTSIDE_MAX", "5")),
         fetch_catalog=e.get("METAFEED_FETCH_CATALOG", "1") not in ("0", "false", "no"),
+        usso_base_url=(e.get("METAFEED_USSO_BASE_URL") or "https://sso.getmirza.ir").rstrip("/"),
+        auth_fake_user=e.get("METAFEED_AUTH_FAKE_USER") or None,
+        env=e.get("METAFEED_ENV", "development"),
         user_agent=e.get(
             "METAFEED_USER_AGENT",
             "metafeed/0.2 (feed reader; +https://github.com/getmirza/metafeed)",

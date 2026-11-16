@@ -9,7 +9,7 @@ Files: `pyproject.toml` (add `fastapi`, `uvicorn`, `usso`), `src/metafeed/api/__
 Do:
 1. `create_app(settings, db)` in `app.py`. Route `GET /api/v1/health` returns `{"status":"ok"}` without sign-in.
 2. `auth.py`: one dependency `current_user` built on `USSOAuthentication` (copy the pattern from hub
-   `ai-toolkit/app/apps/language/chat/routes.py`, read-only). Settings: `METAFEED_USSO_JWKS_URL`,
+   `ai-toolkit/app/apps/language/chat/routes.py`, read-only). Settings: `METAFEED_USSO_BASE_URL` (default `https://sso.getmirza.ir`; the JWKS URL is `<base>/.well-known/jwks.json`),
    `METAFEED_AUTH_FAKE_USER` (tests and local only: when set, that id is the user; refuse to start if it
    is set and `METAFEED_ENV=production`).
 3. On first sight of a user id, upsert it in `users` with `projects.upsert_user`.

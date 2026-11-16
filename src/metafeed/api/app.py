@@ -1,0 +1,92 @@
+"""The FastAPI application. All routes live under /api/v1."""
+
+import re
+import time
+import uuid
+from collections.abc import Callable
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from pymongo.database import Database
+from starlette.exceptions import HTTPException as StarletteHTTPException
+
+from metafeed.api.auth import CurrentUser, make_current_user
+from metafeed.config import Settings
+from metafeed.log import log_event
+
+MESSAGES = {
+    "unauthenticated": "برای ادامه وارد حساب خود شوید.",
+    "not_found": "مورد خواسته‌شده پیدا نشد.",
+    "invalid_request": "درخواست نامعتبر است.",
+    "method_not_allowed": "این روش برای این نشانی مجاز نیست.",
+    "internal_error": "مشکلی پیش آمد. کمی بعد دوباره تلاش کنید.",
+}
+STATUS_CODES = {401: "unauthenticated", 404: "not_found", 405: "method_not_allowed"}
+TRACE_RE = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
+
+
+def error_response(status: int, code: str) -> JSONResponse:
+    message = MESSAGES.get(code, MESSAGES["internal_error"])
+    return JSONResponse({"error": code, "message": message}, status_code=status)
+
+
+def create_app(
+    settings: Settings, db: Database, usso: Callable[[Request], object] | None = None
+) -> FastAPI:
+    settings.validate()
+    app = FastAPI(title="metafeed", docs_url=None, redoc_url=None, openapi_url=None)
+    app.state.settings = settings
+    app.state.db = db
+    current_user = make_current_user(settings, db, usso)
+
+    @app.exception_handler(StarletteHTTPException)
+    async def http_error(request: Request, exc: StarletteHTTPException) -> JSONResponse:
+        code = exc.detail if exc.detail in MESSAGES else STATUS_CODES.get(exc.status_code)
+        return error_response(exc.status_code, code or "internal_error")
+
+    @app.exception_handler(RequestValidationError)
+    async def validation_error(request: Request, exc: RequestValidationError) -> JSONResponse:
+        return error_response(422, "invalid_request")
+
+    @app.middleware("http")
+    async def access_log(request: Request, call_next):
+        header = request.headers.get("x-trace-id", "")
+        trace_id = header if TRACE_RE.match(header) else uuid.uuid4().hex
+        request.state.trace_id = trace_id
+        request.state.user_id = None
+        started = time.monotonic()
+        try:
+            response = await call_next(request)
+        except Exception as exc:  # last resort: keep the JSON error contract
+            log_event(
+                trace_id, "api", "unhandled_error", error=type(exc).__name__, path=request.url.path
+            )
+            response = error_response(500, "internal_error")
+        response.headers["x-trace-id"] = trace_id
+        log_event(
+            trace_id,
+            "api",
+            "request",
+            user_id=request.state.user_id,
+            method=request.method,
+            path=request.url.path,
+            status=response.status_code,
+            duration_ms=round((time.monotonic() - started) * 1000, 1),
+        )
+        return response
+
+    router = APIRouter(prefix="/api/v1")
+
+    @router.get("/health")
+    def health() -> dict:
+        return {"status": "ok"}
+
+    @router.get("/me")
+    def me(user: Annotated[CurrentUser, Depends(current_user)]) -> dict:
+        return {"id": user.id, "name": user.name}
+
+    app.include_router(router)
+    app.state.current_user = current_user
+    return app
