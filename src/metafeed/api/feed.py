@@ -42,7 +42,7 @@ def _links(db: Database, entry: dict) -> list[dict]:
 
 def _entry_out(db: Database, entry: dict) -> dict:
     fresh = _aware(entry.get("fresh_at"))
-    return {
+    out = {
         "story_id": entry["cluster_id"],
         "title": entry["title"],
         "summary": entry["summary"],
@@ -53,6 +53,9 @@ def _entry_out(db: Database, entry: dict) -> dict:
         "reaction": entry.get("reaction"),
         "published_at": fresh.isoformat() if fresh else None,
     }
+    if entry.get("original_title"):
+        out["original_title"] = entry["original_title"]
+    return out
 
 
 def _job_covered(db: Database, project_id: str, day: str) -> bool:

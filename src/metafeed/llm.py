@@ -162,7 +162,10 @@ def _default_fake_responder(prompt: str) -> str:
         return json.dumps({"relevant": relevant, "score": score, "why_fa": why}, ensure_ascii=False)
     if task == "summarize":
         head = re.split(r"(?<=[.!?؟])\s+", data["text"].strip())[:2]
-        return "[خلاصهٔ آزمایشی بدون مدل] " + " ".join(head)[:400]
+        summary = "[خلاصهٔ آزمایشی بدون مدل] " + " ".join(head)[:400]
+        if "TITLE:" in prompt:
+            return f"TITLE: عنوان آزمایشی: {data['title']}\n{summary}"
+        return summary
     return ""
 
 

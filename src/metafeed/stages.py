@@ -491,6 +491,17 @@ SUMMARY_PROMPT = (
     "Use only the item text. Do not add facts. Use correct Persian spelling with half-spaces "
     "(for example «می‌شود», «مدل‌های»). Reply with the summary text only, no heading.\n"
 )
+SUMMARY_WITH_TITLE_PROMPT = (
+    "TASK: summarize. Write a Persian title and summary of the item.\n"
+    "Use only the item text. Do not add facts. Use correct Persian spelling with half-spaces "
+    "(for example «می‌شود», «مدل‌های»). Reply in two parts: the first line must be "
+    "`TITLE: <Persian title>` with a title of at most 14 words, followed by a Persian summary "
+    "in two or three plain sentences with no heading.\n"
+)
+TITLE_LINE = re.compile(
+    r"^\s*(?:[#>*_`~-]+\s*)*(?:title|عنوان)\s*(?:[*_`~]+)?\s*[:：]\s*(.*?)\s*$",
+    re.IGNORECASE,
+)
 
 
 def selected_clusters(
@@ -585,9 +596,10 @@ def summarize_stage(
             counts["cached"] += 1
             continue
         payload = {"task": "summarize", "title": cluster["title"], "text": cluster["rep_text"]}
+        prompt = SUMMARY_PROMPT if cluster.get("lang") == "fa" else SUMMARY_WITH_TITLE_PROMPT
         try:
             result = llm.complete(
-                SUMMARY_PROMPT + _input_line(payload),
+                prompt + _input_line(payload),
                 max_output_tokens=900,
                 trace_id=trace_id,
                 stage="summarize",
@@ -603,7 +615,17 @@ def summarize_stage(
             if consecutive_errors >= MAX_CONSECUTIVE_LLM_ERRORS:
                 raise
             continue
-        summary = clean_summary(result.text)
+        summary_text = result.text
+        title_fa = None
+        if cluster.get("lang") != "fa":
+            lines = summary_text.strip().splitlines()
+            title_match = TITLE_LINE.match(lines[0]) if lines else None
+            if title_match:
+                raw_title = title_match.group(1).replace("**", "").replace("__", "")
+                title_fa = display_text(raw_title.strip(" \t*_`#~\"'«»“”"))
+                title_fa = " ".join(title_fa.split()[:14]) or None
+                summary_text = "\n".join(lines[1:])
+        summary = clean_summary(summary_text)
         if not summary:
             counts["errors"] += 1
             consecutive_errors += 1
@@ -612,8 +634,12 @@ def summarize_stage(
                 raise LLMError("summaries keep coming back empty")
             continue
         consecutive_errors = 0
+        fields = {"summary": summary, "summary_model": result.model}
+        if title_fa:
+            fields["title_fa"] = title_fa
         db.clusters.update_one(
-            {"_id": cluster["_id"]}, {"$set": {"summary": summary, "summary_model": result.model}}
+            {"_id": cluster["_id"]},
+            {"$set": fields},
         )
         counts["summarized"] += 1
     return counts
@@ -649,6 +675,8 @@ def assemble_stage(
         if c.get("summary")
     ]
     for j, cluster, origin in chosen:
+        title = cluster.get("title_fa") or cluster["title"]
+        original_title = cluster["title"] if title != cluster["title"] else None
         db.feed_entries.update_one(
             {"_id": f"{pid}:{day}:{cluster['_id']}"},
             {
@@ -656,7 +684,8 @@ def assemble_stage(
                     "project_id": pid,
                     "day": day,
                     "cluster_id": cluster["_id"],
-                    "title": cluster["title"],
+                    "title": title,
+                    "original_title": original_title,
                     "score": j["score"],
                     "why_fa": j["why_fa"],
                     "origin": origin,
