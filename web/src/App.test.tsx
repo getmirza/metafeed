@@ -31,10 +31,19 @@ test('shows the sign-in screen on 401 from /me', async () => {
 })
 
 test('shows the user name and home on 200 from /me', async () => {
-  mockMe(200, { id: 'u1', name: 'علی' })
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((url: string) =>
+      Promise.resolve(
+        url.endsWith('/me')
+          ? new Response(JSON.stringify({ id: 'u1', name: 'علی' }), { status: 200 })
+          : new Response('[]', { status: 200 }),
+      ),
+    ),
+  )
   renderAt()
   expect(await screen.findByText('علی')).toBeInTheDocument()
-  expect(screen.getByText(fa.home.placeholder)).toBeInTheDocument()
+  expect(await screen.findByText(fa.projects.empty)).toBeInTheDocument()
   expect(screen.queryByText(fa.signIn.button)).toBeNull()
 })
 

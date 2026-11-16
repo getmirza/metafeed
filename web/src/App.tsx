@@ -6,8 +6,11 @@ import { Route, Routes } from 'react-router'
 import { ApiError, api } from './api'
 import TopBar from './components/TopBar'
 import { fa } from './fa'
-import Home from './pages/Home'
+import Feed from './pages/Feed'
+import NewProject from './pages/NewProject'
 import NotFound from './pages/NotFound'
+import ProjectSources from './pages/ProjectSources'
+import Projects from './pages/Projects'
 import SignIn from './pages/SignIn'
 
 export type User = { id: string; name: string }
@@ -45,7 +48,10 @@ export default function App() {
         {session.state === 'anonymous' && <SignIn />}
         {user && (
           <Routes>
-            <Route path="/" element={<Home />} />
+            <Route path="/" element={<Projects />} />
+            <Route path="/new" element={<NewProject />} />
+            <Route path="/p/:id" element={<Feed />} />
+            <Route path="/p/:id/sources" element={<ProjectSources />} />
             <Route path="*" element={<NotFound />} />
           </Routes>
         )}

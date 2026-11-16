@@ -31,3 +31,8 @@ test('maps a non-JSON error body to ApiError with a generic code', async () => {
   expect(err.status).toBe(502)
   expect(err.code).toBe('unknown')
 })
+
+test('returns null for a 204 response with no body', async () => {
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(null, { status: 204 })))
+  expect(await api('/projects/p1', { method: 'DELETE' })).toBeNull()
+})
