@@ -7,7 +7,7 @@ export default function TopBar({ userName }: { userName?: string }) {
   return (
     <AppBar position="static" color="default" elevation={0} sx={{ borderBottom: 1, borderColor: 'divider' }}>
       <Toolbar sx={{ gap: 1.5, mx: 'auto', width: '100%', maxWidth: 720 }}>
-        <img src="/logo-mark.svg" alt="" width={32} height={32} />
+        <img src={`${import.meta.env.BASE_URL}logo-mark.svg`} alt="" width={32} height={32} />
         <Typography variant="h6" component="div" sx={{ flexGrow: 1, fontWeight: 700 }}>
           {fa.appName}
         </Typography>
