@@ -37,10 +37,17 @@ Only the service owner starts this stack on the real host.
 5. Check the health endpoint.
 
    ```bash
-   curl -i https://feed.getmirza.ir/api/v1/health
+   curl -i https://getmirza.ir/feed/api/v1/health
    ```
 
    Expected result: The response is HTTP 200 and `status` is `ok`.
+
+v2 phase 1 adds no service, no environment variable that you must set, and no data migration.
+New collections (`likes`, `seen`, `assist_cache`) and their indexes are created when the API or
+worker starts. Item pictures arrive when a feed is next fetched (every `METAFEED_REFRESH_MINUTES`,
+default 6 hours) or when a project run is started. Older stories keep no picture until then.
+The web test address is `https://getmirza.ir/feed/`; `https://feed.getmirza.ir` redirects there.
+After a v2 update, run the checks in `docs/v2/HUMAN_TEST.md`, "Start point" and part 1.
 
 ## Stop
 
@@ -81,10 +88,15 @@ Only the service owner starts this stack on the real host.
 4. Check the health endpoint.
 
    ```bash
-   curl -i https://feed.getmirza.ir/api/v1/health
+   curl -i https://getmirza.ir/feed/api/v1/health
    ```
 
    Expected result: The response is HTTP 200 and `status` is `ok`.
+
+5. Open `https://getmirza.ir/feed/` signed in.
+
+   Expected result: The combined feed `همه` shows rows. After one fetch cycle, some rows show
+   a picture.
 
 ## Roll back
 
@@ -99,7 +111,7 @@ Only the service owner starts this stack on the real host.
 2. Check the health endpoint.
 
    ```bash
-   curl -i https://feed.getmirza.ir/api/v1/health
+   curl -i https://getmirza.ir/feed/api/v1/health
    ```
 
    Expected result: The response is HTTP 200 and `status` is `ok`.
