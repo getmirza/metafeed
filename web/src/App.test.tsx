@@ -43,7 +43,7 @@ test('shows the user name and home on 200 from /me', async () => {
   )
   renderAt()
   expect(await screen.findByTitle('علی')).toBeInTheDocument() // the avatar carries the name
-  expect(await screen.findByText(fa.shell.soon)).toBeInTheDocument()
+  expect(await screen.findByText(fa.feed.combinedTitle, { selector: 'h1' })).toBeInTheDocument()
   expect(screen.queryByText(fa.signIn.button)).toBeNull()
 })
 

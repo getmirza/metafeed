@@ -10,7 +10,8 @@ import { Link, useParams } from 'react-router'
 import { api } from '../api'
 import Icon from '../components/Icon'
 import RunStatus from '../components/RunStatus'
-import StoryCard, { type Entry } from '../components/StoryCard'
+import FeedRow, { type Entry } from '../components/FeedRow'
+import SourceCircles, { type CircleSource } from '../components/SourceCircles'
 import { fa } from '../fa'
 import { errorMessage } from '../useAction'
 
@@ -35,9 +36,15 @@ function chipLabel(day: string, newest: string): string {
   return shortDay.format(d)
 }
 
+/** One page per feed: switching tabs starts clean instead of showing the last feed's rows. */
 export default function Feed() {
   const { id = '' } = useParams()
-  const [title, setTitle] = useState('')
+  return <FeedPage key={id} id={id} />
+}
+
+function FeedPage({ id }: { id: string }) {
+  const combined = id === ''
+  const [loaded, setLoaded] = useState<{ id: string; title: string; sources: CircleSource[] } | null>(null)
   const [days, setDays] = useState<string[]>([])
   const [requestedDay, setRequestedDay] = useState<string | null>(null) // null = today
   const [feed, setFeed] = useState<FeedData | null>(null)
@@ -47,27 +54,35 @@ export default function Feed() {
 
   useEffect(() => {
     let live = true
-    api<{ title: string }>(`/projects/${id}`)
-      .then((p) => live && setTitle(p.title))
-      .catch((e) => live && setError(errorMessage(e)))
-    api<{ days: string[] }>(`/projects/${id}/feed/days`)
-      .then((r) => live && setDays(r.days))
-      .catch(() => {}) // the picker is optional; the feed itself reports real errors
+    if (combined) {
+      // No days route for the combined feed: offer the days any project has.
+      api<{ id: string }[]>('/projects')
+        .then((list) => Promise.all(list.map((p) => api<{ days: string[] }>(`/projects/${p.id}/feed/days`).then((r) => r.days))))
+        .then((all) => live && setDays([...new Set(all.flat())]))
+        .catch(() => {})
+    } else {
+      api<{ title: string; sources: CircleSource[] }>(`/projects/${id}`)
+        .then((p) => live && setLoaded({ id, title: p.title, sources: p.sources ?? [] }))
+        .catch((e) => live && setError(errorMessage(e)))
+      api<{ days: string[] }>(`/projects/${id}/feed/days`)
+        .then((r) => live && setDays(r.days))
+        .catch(() => {}) // the picker is optional; the feed itself reports real errors
+    }
     return () => {
       live = false
     }
-  }, [id])
+  }, [id, combined])
 
   useEffect(() => {
     let live = true
     const query = requestedDay ? `?day=${requestedDay}` : ''
-    api<FeedData>(`/projects/${id}/feed${query}`)
+    api<FeedData>(`${combined ? '' : `/projects/${id}`}/feed${query}`)
       .then((f) => live && (setFeed(f), setError(null)))
       .catch((e) => live && setError(errorMessage(e)))
     return () => {
       live = false
     }
-  }, [id, requestedDay, reloads])
+  }, [id, combined, requestedDay, reloads])
 
   const onRunDone = useCallback(() => {
     setAfterRun(true)
@@ -82,9 +97,12 @@ export default function Feed() {
   }
 
   function replace(entry: Entry) {
-    setFeed((f) => f && { ...f, entries: f.entries.map((e) => (e.story_id === entry.story_id ? entry : e)) })
+    setFeed((f) => f && { ...f, entries: f.entries.map((e) => (e.story_id === entry.story_id ? { ...e, ...entry } : e)) })
   }
 
+  const mine = loaded?.id === id ? loaded : null
+  const title = combined ? fa.feed.combinedTitle : (mine?.title ?? '')
+  const sources = mine?.sources ?? []
   const options = [...new Set([...days, ...(feed ? [feed.day] : [])])].sort().reverse()
   const newest = options[0] ?? ''
   const showEmpty = feed && (feed.status === 'empty' || (feed.status === 'not_run' && afterRun))
@@ -93,9 +111,6 @@ export default function Feed() {
   return (
     <Stack spacing={2}>
       <Box>
-        <Button component={Link} to="/" size="small" startIcon={<Icon name="back" />} sx={{ px: 0.5, mb: 0.5, color: 'text.secondary' }}>
-          {fa.project.back}
-        </Button>
         <Stack direction="row" sx={{ alignItems: 'flex-start', justifyContent: 'space-between', gap: 1.5 }}>
           <Box sx={{ minWidth: 0 }}>
             <Typography variant="h1" sx={{ overflowWrap: 'anywhere' }}>
@@ -106,19 +121,23 @@ export default function Feed() {
               {feed?.status === 'ready' ? `، ${fa.project.count(feed.entries.length)}` : ''}
             </Typography>
           </Box>
-          <Button
-            component={Link}
-            to={`/p/${id}/sources`}
-            variant="outlined"
-            size="small"
-            startIcon={<Icon name="tune" />}
-            aria-label={fa.project.sources}
-            sx={{ flexShrink: 0, mt: 0.75 }}
-          >
-            {fa.project.sourcesShort}
-          </Button>
+          {!combined && (
+            <Button
+              component={Link}
+              to={`/p/${id}/sources`}
+              variant="outlined"
+              size="small"
+              startIcon={<Icon name="tune" />}
+              aria-label={fa.project.sources}
+              sx={{ flexShrink: 0, mt: 0.75 }}
+            >
+              {fa.project.sourcesShort}
+            </Button>
+          )}
         </Stack>
       </Box>
+
+      {!combined && <SourceCircles projectId={id} sources={sources} />}
 
       {options.length > 0 && (
         <Stack
@@ -149,18 +168,28 @@ export default function Feed() {
 
       {feed?.status === 'ready' && (
         <>
-          {feed.entries.map((e) => (
-            <StoryCard key={e.story_id} projectId={id} entry={e} onChange={replace} />
-          ))}
+          <Box>
+            {feed.entries.map((e) => (
+              <FeedRow
+                key={e.story_id}
+                projectId={combined ? (e.projects?.[0]?.id ?? '') : id}
+                entry={e}
+                showProject={combined}
+                onChange={replace}
+              />
+            ))}
+          </Box>
           <Stack direction="row" sx={{ alignItems: 'center', gap: 2, py: 3, color: 'text.secondary' }}>
             <Box sx={{ flexGrow: 1, height: 1, bgcolor: 'divider' }} />
-            <Typography variant="body2">{fa.feed.end}</Typography>
+            <Typography variant="body2">
+              {fa.feed.end} · {fa.project.count(feed.entries.length)}
+            </Typography>
             <Box sx={{ flexGrow: 1, height: 1, bgcolor: 'divider' }} />
           </Stack>
         </>
       )}
-      {feed?.status === 'not_run' && !afterRun && requestedDay === null && <RunStatus projectId={id} onDone={onRunDone} />}
-      {feed?.status === 'not_run' && !afterRun && requestedDay !== null && (
+      {feed?.status === 'not_run' && !afterRun && requestedDay === null && !combined && <RunStatus projectId={id} onDone={onRunDone} />}
+      {feed?.status === 'not_run' && !afterRun && (requestedDay !== null || combined) && (
         <Typography color="text.secondary" sx={{ textAlign: 'center', py: 3 }}>
           {fa.run.none}
         </Typography>
@@ -168,9 +197,11 @@ export default function Feed() {
       {showEmpty && (
         <Stack spacing={2} sx={{ alignItems: 'center', textAlign: 'center', py: 5 }}>
           <Typography color="text.secondary">{fa.feed.empty}</Typography>
-          <Button component={Link} to={`/p/${id}/sources`} variant="outlined">
-            {fa.feed.toSources}
-          </Button>
+          {!combined && (
+            <Button component={Link} to={`/p/${id}/sources`} variant="outlined">
+              {fa.feed.toSources}
+            </Button>
+          )}
         </Stack>
       )}
     </Stack>

@@ -17,15 +17,17 @@ const paths = {
   home: 'M4 11l8-7 8 7v8a1 1 0 01-1 1h-4v-6h-6v6H5a1 1 0 01-1-1z',
   user: 'M12 4a4 4 0 100 8 4 4 0 000-8zM4.5 20a7.5 7.5 0 0115 0',
   save: 'M7 4h10a1 1 0 011 1v15l-6-4-6 4V5a1 1 0 011-1z',
+  heart: 'M12 20s-7-4.4-7-10a4 4 0 017-2.6A4 4 0 0119 10c0 5.6-7 10-7 10z',
+  play: 'M8 5l11 7-11 7z',
   globe: 'M12 3a9 9 0 100 18 9 9 0 000-18zM3 12h18M12 3c2.5 2.6 3.7 5.6 3.7 9s-1.2 6.4-3.7 9c-2.5-2.6-3.7-5.6-3.7-9S9.5 5.6 12 3z',
 }
 
 export type IconName = keyof typeof paths
 
-export default function Icon({ name, ...props }: { name: IconName } & SvgIconProps) {
+export default function Icon({ name, filled, ...props }: { name: IconName; filled?: boolean } & SvgIconProps) {
   return (
     <SvgIcon {...props} viewBox="0 0 24 24">
-      <path d={paths[name]} fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" />
+      <path d={paths[name]} fill={filled ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" />
     </SvgIcon>
   )
 }

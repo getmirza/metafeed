@@ -41,7 +41,7 @@ export default function App() {
     return (
       <Shell userName={user.name}>
         <Routes>
-          <Route path="/" element={<Soon />} />
+          <Route path="/" element={<Feed />} />
           <Route path="/new" element={<Project />} />
           <Route path="/me" element={<Me name={user.name} />} />
           <Route path="/p/:id" element={<Feed />} />

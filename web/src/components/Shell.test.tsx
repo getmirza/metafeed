@@ -44,6 +44,7 @@ const routes = {
   'GET /projects/p1': { body: detail },
   'GET /projects/p1/feed': { body: { day: '2026-11-17', status: 'empty', entries: [] } },
   'GET /projects/p1/feed/days': { body: { days: [] } },
+  'GET /feed': { body: { day: '2026-11-17', status: 'empty', entries: [] } },
 }
 
 function renderAt(path: string) {
@@ -57,7 +58,6 @@ function renderAt(path: string) {
 afterEach(() => vi.unstubAllGlobals())
 
 test.each([
-  ['/', fa.shell.soon],
   ['/new', fa.projectPage.build],
   ['/me', fa.me.saved],
   ['/p/p1/s/x1', fa.shell.soon],
