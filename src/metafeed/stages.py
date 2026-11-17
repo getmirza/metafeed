@@ -677,6 +677,10 @@ def assemble_stage(
     for j, cluster, origin in chosen:
         title = cluster.get("title_fa") or cluster["title"]
         original_title = cluster["title"] if title != cluster["title"] else None
+        lead = (
+            db.items.find_one({"_id": cluster.get("rep_item_id")}, {"image_url": 1, "kind": 1})
+            or {}
+        )
         db.feed_entries.update_one(
             {"_id": f"{pid}:{day}:{cluster['_id']}"},
             {
@@ -695,6 +699,8 @@ def assemble_stage(
                     "judge_model": j.get("model"),
                     "links": _readable_links(cluster, origins),
                     "fresh_at": cluster.get("fresh_at"),
+                    "image_url": lead.get("image_url"),
+                    "kind": lead.get("kind") or "article",
                     "reaction": None,
                     "updated_at": now,
                 },

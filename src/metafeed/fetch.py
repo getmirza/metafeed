@@ -172,9 +172,14 @@ def is_due(source: dict, now: datetime, refresh_minutes: int) -> bool:
 def store_items(db: Database, source: dict, raws: list[RawItem], now: datetime) -> int:
     new = 0
     for raw in raws:
+        # A known picture is never replaced by None: only set it when the new value has one.
+        update: dict = {"$set": {"kind": raw.kind}}
+        if raw.image_url is not None:
+            update["$set"]["image_url"] = raw.image_url
         result = db.items.update_one(
             {"_id": item_id(raw.url)},
             {
+                **update,
                 "$setOnInsert": {
                     "source_id": source["_id"],
                     "url": raw.url,
@@ -184,7 +189,7 @@ def store_items(db: Database, source: dict, raws: list[RawItem], now: datetime) 
                     "fetched_at": now,
                     "normalized": False,
                     "cluster_id": None,
-                }
+                },
             },
             upsert=True,
         )
