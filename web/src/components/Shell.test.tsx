@@ -39,6 +39,8 @@ const detail = {
 const routes = {
   'GET /me': { body: { id: 'u1', name: 'علی' } },
   'GET /projects': { body: projects },
+  'GET /saved?limit=30': { body: { entries: [] } },
+  'GET /me/usage': { body: { used: 1, cap: 30 } },
   'GET /projects/p1': { body: detail },
   'GET /projects/p1/feed': { body: { day: '2026-11-17', status: 'empty', entries: [] } },
   'GET /projects/p1/feed/days': { body: { days: [] } },
@@ -57,7 +59,7 @@ afterEach(() => vi.unstubAllGlobals())
 test.each([
   ['/', fa.shell.soon],
   ['/new', fa.projectPage.build],
-  ['/me', fa.shell.soon],
+  ['/me', fa.me.saved],
   ['/p/p1/s/x1', fa.shell.soon],
   ['/nope', fa.notFound.title],
 ])('route %s renders its page', async (path, text) => {

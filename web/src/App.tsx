@@ -9,6 +9,7 @@ import Shell from './components/Shell'
 import TopBar from './components/TopBar'
 import { fa } from './fa'
 import Feed from './pages/Feed'
+import Me from './pages/Me'
 import NotFound from './pages/NotFound'
 import Project from './pages/Project'
 import SignIn from './pages/SignIn'
@@ -42,7 +43,7 @@ export default function App() {
         <Routes>
           <Route path="/" element={<Soon />} />
           <Route path="/new" element={<Project />} />
-          <Route path="/me" element={<Soon />} />
+          <Route path="/me" element={<Me name={user.name} />} />
           <Route path="/p/:id" element={<Feed />} />
           <Route path="/p/:id/s/:storyId" element={<Soon />} />
           <Route path="/p/:id/settings" element={<Project />} />
