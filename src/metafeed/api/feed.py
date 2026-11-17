@@ -149,7 +149,10 @@ def build_feed_router(current_user: Callable[..., CurrentUser]) -> APIRouter:
         out = []
         for e in kept:
             entry = _entry_out(db, e, user.id, flags[e["project_id"]])
-            ids = sorted(owners[e["cluster_id"]], key=list(titles).index)
+            order = list(titles)
+            ids = sorted(
+                owners[e["cluster_id"]], key=lambda i: (i != e["project_id"], order.index(i))
+            )
             out.append({**entry, "projects": [{"id": i, "title": titles[i]} for i in ids]})
         if out:
             status = "ready"
