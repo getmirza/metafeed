@@ -47,6 +47,21 @@ test('renders entries, the end sentence, the sources link and the day picker', a
   expect(screen.getByLabelText(fa.project.dayLabel)).toBeInTheDocument()
 })
 
+test('day chips count from today, and today keeps its chip when another day is shown', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date('2026-11-17T10:00:00Z'))
+  mockApi({
+    'GET /projects/p1': { body: project },
+    'GET /projects/p1/feed/days': { body: { days: ['2026-11-16'] } },
+    'GET /projects/p1/feed': { body: { day: '2026-11-16', status: 'ready', entries: [entry('a')] } },
+  })
+  renderPage()
+  expect(await screen.findByText('خبر a')).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: fa.feed.yesterday })).toHaveAttribute('aria-pressed', 'true')
+  expect(screen.getByRole('button', { name: fa.feed.today })).toHaveAttribute('aria-pressed', 'false')
+  vi.useRealTimers()
+})
+
 test('like and unlike call the API once each and update the row', async () => {
   const api = mockApi({
     'GET /projects/p1': { body: project },

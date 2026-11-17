@@ -29,10 +29,10 @@ function parseDay(day: string): Date | null {
   return Number.isNaN(d.getTime()) ? null : d
 }
 
-/** «امروز», «دیروز», or a short date, counted from the newest day the feed has. */
-function chipLabel(day: string, newest: string): string {
+/** «امروز», «دیروز», or a short date, counted from today (UTC, as the server's day key). */
+function chipLabel(day: string, today: string): string {
   const d = parseDay(day)
-  const n = parseDay(newest)
+  const n = parseDay(today)
   if (!d || !n) return day
   const diff = Math.round((n.getTime() - d.getTime()) / 86_400_000)
   if (diff === 0) return fa.feed.today
@@ -133,7 +133,8 @@ function FeedPage({ id }: { id: string }) {
   const mine = loaded?.id === id ? loaded : null
   const title = combined ? fa.feed.combinedTitle : (mine?.title ?? '')
   const sources = mine?.sources ?? []
-  const options = [...new Set([...days, ...(feed ? [feed.day] : [])])].sort().reverse()
+  const today = new Date().toISOString().slice(0, 10)
+  const options = [...new Set([today, ...days, ...(feed ? [feed.day] : [])])].sort().reverse()
   const newest = options[0] ?? ''
   const showEmpty = feed && (feed.status === 'empty' || (feed.status === 'not_run' && afterRun))
   const shownDay = feed ? parseDay(feed.day) : null
@@ -182,7 +183,7 @@ function FeedPage({ id }: { id: string }) {
             return (
               <Chip
                 key={d}
-                label={chipLabel(d, newest)}
+                label={chipLabel(d, today)}
                 onClick={() => pickDay(d)}
                 color={selected ? 'primary' : 'default'}
                 variant={selected ? 'filled' : 'outlined'}

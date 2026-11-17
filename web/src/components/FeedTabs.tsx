@@ -5,7 +5,7 @@ import { Link } from 'react-router'
 import { fa } from '../fa'
 import type { ShellProject } from './Shell'
 
-/** «همه» then one tab per project. `activeId` null with `onAll` selects «همه». */
+/** «همه», one tab per project, then «پروژهٔ تازه». `activeId` null with `onAll` selects «همه». */
 export default function FeedTabs({ projects, activeId, onAll }: { projects: ShellProject[]; activeId: string | null; onAll: boolean }) {
   const value = activeId && projects.some((p) => p.id === activeId) ? activeId : onAll ? 'all' : false
   return (
@@ -15,6 +15,7 @@ export default function FeedTabs({ projects, activeId, onAll }: { projects: Shel
         {projects.map((p) => (
           <Tab key={p.id} component={Link} to={`/p/${p.id}`} value={p.id} label={p.title} />
         ))}
+        <Tab component={Link} to="/new" value="new" label={`+ ${fa.shell.newProject}`} />
       </Tabs>
     </Box>
   )
