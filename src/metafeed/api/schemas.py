@@ -11,16 +11,26 @@ Topic = Annotated[str, StringConstraints(strip_whitespace=True, min_length=10, m
 Visibility = Literal["public", "private"]
 
 
+class ProjectSettingsBody(BaseModel):
+    """Only the keys given are stored; a missing key means the default."""
+
+    outside_enabled: bool | None = None
+    feed_cap: int | None = Field(default=None, ge=3, le=15)
+    in_all_feed: bool | None = None
+
+
 class ProjectCreate(BaseModel):
     title: Title
     topic: Topic
     visibility: Visibility = "public"
+    settings: ProjectSettingsBody | None = None
 
 
 class ProjectPatch(BaseModel):
     title: Title | None = None
     topic: Topic | None = None
     visibility: Visibility | None = None
+    settings: ProjectSettingsBody | None = None
 
 
 class SourceCreate(BaseModel):

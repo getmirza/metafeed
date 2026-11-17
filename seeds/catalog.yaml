@@ -8,6 +8,7 @@ sources:
     title: "بی‌بی‌سی فارسی"
     lang: fa
     area: news
+    keywords: [خبر, اخبار, ایران, جهان, سیاست, بی‌بی‌سی, news, BBC]
     enabled: true
     terms_note: "Public RSS feed offered for syndication. Site terms not yet reviewed by owner."
   - id: dw-persian-rss
@@ -16,6 +17,7 @@ sources:
     title: "دویچه‌وله فارسی"
     lang: fa
     area: news
+    keywords: [خبر, اخبار, ایران, آلمان, جهان, دویچه‌وله, news, DW]
     enabled: true
     terms_note: "Public RSS feed offered for syndication. Site terms not yet reviewed by owner."
   - id: isna-rss
@@ -24,6 +26,7 @@ sources:
     title: "ایسنا"
     lang: fa
     area: news
+    keywords: [خبر, اخبار, ایران, ایسنا, دانشجو, علم, سیاست, news]
     enabled: true
     terms_note: "Public RSS feed offered for syndication. Site terms not yet reviewed by owner."
   - id: mehr-rss
@@ -32,6 +35,7 @@ sources:
     title: "خبرگزاری مهر"
     lang: fa
     area: news
+    keywords: [خبر, اخبار, ایران, مهر, سیاست, جامعه, فرهنگ, news]
     enabled: true
     terms_note: "Public RSS feed offered for syndication. Site terms not yet reviewed by owner."
   - id: tabnak-rss
@@ -40,6 +44,7 @@ sources:
     title: "تابناک"
     lang: fa
     area: news
+    keywords: [خبر, اخبار, ایران, تابناک, سیاست, اقتصاد, news]
     enabled: true
     terms_note: "Public RSS feed offered for syndication. Site terms not yet reviewed by owner."
   - id: khabaronline-rss
@@ -48,6 +53,7 @@ sources:
     title: "خبرآنلاین"
     lang: fa
     area: news
+    keywords: [خبر, اخبار, ایران, خبرآنلاین, سیاست, اقتصاد, news]
     enabled: true
     terms_note: "Public RSS feed offered for syndication. Site terms not yet reviewed by owner."
   - id: entekhab-rss
@@ -56,6 +62,7 @@ sources:
     title: "انتخاب"
     lang: fa
     area: news
+    keywords: [خبر, اخبار, ایران, انتخاب, سیاست, جامعه, news]
     enabled: true
     terms_note: "Public RSS feed offered for syndication. Site terms not yet reviewed by owner."
   - id: asriran-rss
@@ -64,6 +71,7 @@ sources:
     title: "عصر ایران"
     lang: fa
     area: news
+    keywords: [خبر, اخبار, ایران, عصر ایران, سیاست, جامعه, news]
     enabled: true
     terms_note: "Public RSS feed offered for syndication. Site terms not yet reviewed by owner."
   - id: ilna-rss
@@ -72,6 +80,7 @@ sources:
     title: "ایلنا"
     lang: fa
     area: news
+    keywords: [خبر, اخبار, ایران, ایلنا, کارگر, کار, news]
     enabled: true
     terms_note: "Public RSS feed offered for syndication. Site terms not yet reviewed by owner."
   - id: hamshahri-rss
@@ -80,6 +89,7 @@ sources:
     title: "همشهری آنلاین"
     lang: fa
     area: news
+    keywords: [خبر, اخبار, ایران, همشهری, تهران, شهر, news]
     enabled: true
     terms_note: "Public RSS feed offered for syndication. Site terms not yet reviewed by owner."
   - id: donya-eqtesad-rss
@@ -88,6 +98,7 @@ sources:
     title: "دنیای اقتصاد"
     lang: fa
     area: economy
+    keywords: [اقتصاد, بازار, بورس, ارز, دلار, طلا, بانک, economy]
     enabled: true
     terms_note: "Public RSS feed offered for syndication. Site terms not yet reviewed by owner."
   - id: zoomit-rss
@@ -96,6 +107,7 @@ sources:
     title: "زوم‌آیت"
     lang: fa
     area: tech
+    keywords: [فناوری, تکنولوژی, موبایل, گجت, زوم‌آیت, technology, tech]
     enabled: true
     terms_note: "Public RSS feed offered for syndication. Site terms not yet reviewed by owner."
   - id: digiato-rss
@@ -104,6 +116,7 @@ sources:
     title: "دیجیاتو"
     lang: fa
     area: tech
+    keywords: [فناوری, تکنولوژی, موبایل, گجت, دیجیاتو, technology, tech]
     enabled: true
     terms_note: "Public RSS feed offered for syndication. Site terms not yet reviewed by owner."
   - id: techrasa-rss
@@ -112,6 +125,7 @@ sources:
     title: "تک‌رسا"
     lang: fa
     area: tech
+    keywords: [فناوری, تکنولوژی, استارتاپ, تک‌رسا, technology, tech]
     enabled: true
     terms_note: "Public RSS feed offered for syndication. Site terms not yet reviewed by owner."
   - id: arxiv-cs-ai
@@ -120,6 +134,7 @@ sources:
     title: "arXiv: هوش مصنوعی (cs.AI)"
     lang: en
     area: research
+    keywords: [هوش مصنوعی, پژوهش, مقاله, AI, artificial intelligence, arxiv, research]
     enabled: true
     terms_note: "arXiv category RSS feed (rss.arxiv.org). arXiv API host export.arxiv.org disallows all paths in robots.txt, so the API is not used. arXiv terms not yet reviewed by owner."
   - id: arxiv-cs-cl
@@ -128,6 +143,7 @@ sources:
     title: "arXiv: زبان‌شناسی محاسباتی (cs.CL)"
     lang: en
     area: research
+    keywords: [زبان‌شناسی محاسباتی, پردازش زبان, مدل زبانی, NLP, language, linguistics, arxiv, research]
     enabled: true
     terms_note: "arXiv category RSS feed (rss.arxiv.org). arXiv API host export.arxiv.org disallows all paths in robots.txt, so the API is not used. arXiv terms not yet reviewed by owner."
   - id: arxiv-q-bio-nc
@@ -136,6 +152,7 @@ sources:
     title: "arXiv: علوم اعصاب و شناخت (q-bio.NC)"
     lang: en
     area: research
+    keywords: [علوم اعصاب, شناخت, مغز, neuroscience, cognition, brain, arxiv, research]
     enabled: true
     terms_note: "arXiv category RSS feed (rss.arxiv.org). arXiv API host export.arxiv.org disallows all paths in robots.txt, so the API is not used. arXiv terms not yet reviewed by owner."
   - id: arxiv-econ-gn
@@ -144,6 +161,7 @@ sources:
     title: "arXiv: اقتصاد عمومی (econ.GN)"
     lang: en
     area: research
+    keywords: [اقتصاد عمومی, اقتصاد, پژوهش, مقاله, economics, economy, arxiv, research]
     enabled: true
     terms_note: "arXiv category RSS feed (rss.arxiv.org). arXiv API host export.arxiv.org disallows all paths in robots.txt, so the API is not used. arXiv terms not yet reviewed by owner."
   - id: sciencedaily-mind-brain
@@ -152,5 +170,6 @@ sources:
     title: "ScienceDaily: Mind & Brain"
     lang: en
     area: research
+    keywords: [مغز, ذهن, روان‌شناسی, علوم اعصاب, mind, brain, psychology, neuroscience]
     enabled: true
     terms_note: "Public RSS feed offered for syndication. Site terms not yet reviewed by owner."

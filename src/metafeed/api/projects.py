@@ -3,11 +3,11 @@
 import uuid
 from collections import defaultdict
 from collections.abc import Callable
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Annotated
 from urllib.parse import urlsplit
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pymongo.database import Database
 from pymongo.errors import DuplicateKeyError
 
@@ -18,11 +18,12 @@ from metafeed.fetch import is_public_url
 from metafeed.projects import (
     add_source,
     delete_project,
+    project_settings,
     remove_source,
     upsert_project,
 )
 from metafeed.stages import day_key
-from metafeed.text import canonical_url
+from metafeed.text import canonical_url, tokens
 
 MAX_PROJECTS = 10
 MAX_SOURCES = 30
@@ -46,6 +47,12 @@ def _source_out(doc: dict) -> dict:
     return {"id": doc["_id"], "kind": doc["kind"], "url": doc["url"], "title": doc.get("title")}
 
 
+def _settings_changes(body) -> dict:
+    """Dotted `$set` keys for the settings the caller gave, so other keys stay."""
+    given = body.settings.model_dump(exclude_none=True) if body.settings else {}
+    return {f"settings.{k}": v for k, v in given.items()}
+
+
 def _readable(db: Database, user: CurrentUser, project_id: str) -> dict:
     project = db.projects.find_one({"_id": project_id})
     if project is None or (project["user_id"] != user.id and project["visibility"] != "public"):
@@ -60,9 +67,58 @@ def _writable(db: Database, user: CurrentUser, project_id: str) -> dict:
     return project
 
 
-def _detail(db: Database, project: dict) -> dict:
+def _week_stats(db: Database, project_id: str, sources: list[dict]) -> tuple[dict, dict]:
+    """Per-feed (items fetched, entries picked) and the project totals for the last 7 days."""
+    cutoff = datetime.now(UTC) - timedelta(days=7)
+    feed_ids = [s["source_id"] for s in sources if s["kind"] == "rss"]
+    items = {
+        row["_id"]: row["n"]
+        for row in db.items.aggregate(
+            [
+                {"$match": {"source_id": {"$in": feed_ids}, "fetched_at": {"$gte": cutoff}}},
+                {"$group": {"_id": "$source_id", "n": {"$sum": 1}}},
+            ]
+        )
+    }
+    entries = list(
+        db.feed_entries.find(
+            {"project_id": project_id, "created_at": {"$gte": cutoff}}, {"cluster_id": 1}
+        )
+    )
+    lead = {
+        c["_id"]: c.get("rep_source_id")
+        for c in db.clusters.find({"_id": {"$in": [e["cluster_id"] for e in entries]}})
+    }
+    picked: dict[str, int] = {}
+    for e in entries:
+        sid = lead.get(e["cluster_id"])
+        picked[sid] = picked.get(sid, 0) + 1
+    saved = db.reactions.count_documents(
+        {"project_id": project_id, "kind": "add", "updated_at": {"$gte": cutoff}}
+    )
+    totals = {
+        "items": sum(items.values()),
+        "picked": len(entries),
+        "saved": saved,
+    }
+    return {sid: (items.get(sid, 0), picked.get(sid, 0)) for sid in feed_ids}, totals
+
+
+def _detail(db: Database, project: dict, default_cap: int) -> dict:
     sources = list(db.project_sources.find({"project_id": project["_id"]}).sort("created_at", 1))
-    return {**_summary(project, len(sources)), "sources": [_source_out(s) for s in sources]}
+    per_feed, week = _week_stats(db, project["_id"], sources)
+    out = []
+    for s in sources:
+        row = _source_out(s)
+        if s["kind"] == "rss":
+            row["week_items"], row["week_picked"] = per_feed[s["source_id"]]
+        out.append(row)
+    return {
+        **_summary(project, len(sources)),
+        "settings": project_settings(project, default_cap),
+        "sources": out,
+        "week": week,
+    }
 
 
 def _checked_url(url: str) -> str:
@@ -70,6 +126,10 @@ def _checked_url(url: str) -> str:
     if parts.scheme not in ("http", "https") or not parts.hostname or not is_public_url(url):
         raise _fail(422, "url_not_allowed")
     return canonical_url(url)
+
+
+def _cap(request: Request) -> int:
+    return request.app.state.settings.feed_cap
 
 
 def build_projects_router(current_user: Callable[..., CurrentUser]) -> APIRouter:
@@ -113,7 +173,7 @@ def build_projects_router(current_user: Callable[..., CurrentUser]) -> APIRouter
         ]
 
     @router.post("/projects", status_code=201)
-    def create_project(body: ProjectCreate, user: User, db: Db) -> dict:
+    def create_project(body: ProjectCreate, user: User, db: Db, request: Request) -> dict:
         if db.projects.count_documents({"user_id": user.id}) >= MAX_PROJECTS:
             raise _fail(409, "too_many_projects")
         now = datetime.now(UTC)
@@ -124,22 +184,28 @@ def build_projects_router(current_user: Callable[..., CurrentUser]) -> APIRouter
             except DuplicateKeyError:
                 continue
             upsert_project(db, project_id, user.id, body.title, body.topic, now, body.visibility)
-            return _detail(db, db.projects.find_one({"_id": project_id}))
+            if changes := _settings_changes(body):
+                db.projects.update_one({"_id": project_id}, {"$set": changes})
+            return _detail(db, db.projects.find_one({"_id": project_id}), _cap(request))
         raise _fail(500, "internal_error")
 
     @router.get("/projects/{project_id}")
-    def get_project(project_id: str, user: User, db: Db) -> dict:
-        return _detail(db, _readable(db, user, project_id))
+    def get_project(project_id: str, user: User, db: Db, request: Request) -> dict:
+        return _detail(db, _readable(db, user, project_id), _cap(request))
 
     @router.patch("/projects/{project_id}")
-    def patch_project(project_id: str, body: ProjectPatch, user: User, db: Db) -> dict:
+    def patch_project(
+        project_id: str, body: ProjectPatch, user: User, db: Db, request: Request
+    ) -> dict:
         project = _writable(db, user, project_id)
-        changes = body.model_dump(exclude_none=True)
-        update: dict = {"$set": {**changes, "updated_at": datetime.now(UTC)}}
+        changes = body.model_dump(exclude_none=True, exclude={"settings"})
+        update: dict = {
+            "$set": {**changes, **_settings_changes(body), "updated_at": datetime.now(UTC)}
+        }
         if "topic" in changes and changes["topic"] != project["topic"]:
             update["$unset"] = {"terms_cache": ""}
         db.projects.update_one({"_id": project_id}, update)
-        return _detail(db, db.projects.find_one({"_id": project_id}))
+        return _detail(db, db.projects.find_one({"_id": project_id}), _cap(request))
 
     @router.delete("/projects/{project_id}", status_code=204)
     def delete_project_route(project_id: str, user: User, db: Db) -> None:
@@ -166,11 +232,22 @@ def build_projects_router(current_user: Callable[..., CurrentUser]) -> APIRouter
             raise _fail(404, "not_found")
 
     @router.get("/catalog")
-    def catalog(user: User, db: Db) -> list[dict]:
-        feeds = db.sources.find({"catalog": True, "enabled": True}).sort("_id", 1)
-        return [
+    def catalog(
+        user: User,
+        db: Db,
+        topic: Annotated[str | None, Query(min_length=10, max_length=500)] = None,
+    ) -> list[dict]:
+        feeds = list(db.sources.find({"catalog": True, "enabled": True}).sort("_id", 1))
+        rows = [
             {"id": s["_id"], "title": s.get("title"), "url": s["url"], "lang": s.get("lang")}
             for s in feeds
         ]
+        if topic is None:
+            return rows
+        words = {w for w in tokens(topic) if len(w) >= 3}
+        for row, s in zip(rows, feeds, strict=True):
+            have = set(tokens(f"{s.get('title') or ''} {' '.join(s.get('keywords') or [])}"))
+            row["match"] = len(words & have)
+        return sorted(rows, key=lambda r: -r["match"])  # stable: ties keep catalog order
 
     return router
