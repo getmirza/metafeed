@@ -232,3 +232,61 @@ test('not_run shows the run status and reloads the feed when the run is done', a
   expect(await screen.findByText('خبر a')).toBeInTheDocument()
   expect(feedCalls).toBe(2)
 })
+
+function stubWide() {
+  vi.stubGlobal('matchMedia', (query: string) => {
+    const min = Number(/min-width:\s*(\d+)px/.exec(query)?.[1] ?? 0)
+    return {
+      matches: 1300 >= min,
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      addListener: () => {},
+      removeListener: () => {},
+    }
+  })
+}
+
+const wideRoutes = () => ({
+  'GET /projects/p1': { body: project },
+  'GET /projects/p1/feed/days': { body: { days: [] } },
+  'GET /projects/p1/feed': { body: { day: '2026-11-16', status: 'ready', entries: [entry('a'), entry('b')] } },
+  'GET /projects/p1/stories/a': { body: entry('a') },
+  'GET /projects/p1/stories/b': { body: entry('b') },
+  'POST /projects/p1/stories/a/seen': { status: 204 },
+  'POST /projects/p1/stories/b/seen': { status: 204 },
+  'PUT /projects/p1/stories/b/like': { body: entry('b', { liked: true }) },
+})
+
+test('wide: the third column shows the post; J and K move, L likes, keys are ignored in a field', async () => {
+  stubWide()
+  const api = mockApi(wideRoutes())
+  const user = userEvent.setup()
+  renderPage()
+  expect(await screen.findByRole('heading', { level: 1, name: 'خبر a' })).toBeInTheDocument()
+
+  await user.keyboard('j')
+  expect(await screen.findByRole('heading', { level: 1, name: 'خبر b' })).toBeInTheDocument()
+  await user.keyboard('l')
+  await waitFor(() => expect(api.keys()).toContain('PUT /projects/p1/stories/b/like'))
+  await user.keyboard('k')
+  expect(await screen.findByRole('heading', { level: 1, name: 'خبر a' })).toBeInTheDocument()
+
+  const input = document.createElement('input')
+  document.body.appendChild(input)
+  input.focus()
+  await user.keyboard('j')
+  expect(screen.getByRole('heading', { level: 1, name: 'خبر a' })).toBeInTheDocument()
+  input.remove()
+  expect(api.keys().filter((k) => k.endsWith('/seen'))).toEqual(['POST /projects/p1/stories/a/seen', 'POST /projects/p1/stories/b/seen', 'POST /projects/p1/stories/a/seen'])
+})
+
+test('narrow: no post column and the keys do nothing', async () => {
+  const api = mockApi(wideRoutes())
+  const user = userEvent.setup()
+  renderPage()
+  await screen.findByText('خبر a')
+  await user.keyboard('j')
+  expect(screen.queryByRole('heading', { level: 1, name: 'خبر a' })).not.toBeInTheDocument()
+  expect(api.keys().some((k) => k.includes('/stories/'))).toBe(false)
+})

@@ -1,7 +1,6 @@
 import Box from '@mui/material/Box'
 import CircularProgress from '@mui/material/CircularProgress'
 import Container from '@mui/material/Container'
-import Typography from '@mui/material/Typography'
 import { useEffect, useState } from 'react'
 import { Navigate, Route, Routes, useParams } from 'react-router'
 import { ApiError, api } from './api'
@@ -11,6 +10,7 @@ import { fa } from './fa'
 import Feed from './pages/Feed'
 import Me from './pages/Me'
 import NotFound from './pages/NotFound'
+import PostRoute from './pages/Post'
 import Project from './pages/Project'
 import SignIn from './pages/SignIn'
 
@@ -45,7 +45,7 @@ export default function App() {
           <Route path="/new" element={<Project />} />
           <Route path="/me" element={<Me name={user.name} />} />
           <Route path="/p/:id" element={<Feed />} />
-          <Route path="/p/:id/s/:storyId" element={<Soon />} />
+          <Route path="/p/:id/s/:storyId" element={<PostRoute />} />
           <Route path="/p/:id/settings" element={<Project />} />
           <Route path="/p/:id/sources" element={<SourcesRedirect />} />
           <Route path="*" element={<NotFound />} />
@@ -67,11 +67,6 @@ export default function App() {
       </Container>
     </Box>
   )
-}
-
-// Until the page of a later task lands, its route shows one short line.
-function Soon() {
-  return <Typography color="text.secondary">{fa.shell.soon}</Typography>
 }
 
 function SourcesRedirect() {

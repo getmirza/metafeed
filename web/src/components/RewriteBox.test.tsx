@@ -7,14 +7,13 @@ import RewriteBox from './RewriteBox'
 
 afterEach(() => vi.unstubAllGlobals())
 
-test('opens the rewrite panel and sends the selected format and optional take', async () => {
+test('sends the selected format and optional take', async () => {
   const api = mockApi({
     'POST /projects/p1/stories/s1/rewrite': { body: { text: 'بازآفرینی آماده' } },
   })
   const user = userEvent.setup()
   render(<RewriteBox projectId="p1" storyId="s1" />)
 
-  await user.click(screen.getByRole('button', { name: fa.rewrite.open }))
   await user.click(screen.getByRole('radio', { name: fa.rewrite.formats.thread }))
   await user.type(screen.getByRole('textbox', { name: fa.rewrite.take }), 'برداشت شخصی')
   await user.click(screen.getByRole('button', { name: fa.rewrite.make }))
@@ -35,7 +34,6 @@ test('copies the result and visibly confirms it', async () => {
   const user = userEvent.setup()
   const writeText = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue(undefined)
   render(<RewriteBox projectId="p1" storyId="s1" />)
-  await user.click(screen.getByRole('button', { name: fa.rewrite.open }))
   await user.click(screen.getByRole('button', { name: fa.rewrite.make }))
 
   await user.click(await screen.findByRole('button', { name: fa.rewrite.copy }))

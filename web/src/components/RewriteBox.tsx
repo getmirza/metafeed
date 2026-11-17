@@ -20,15 +20,10 @@ type RewriteFormat = 'short' | 'thread' | 'note'
 export default function RewriteBox({
   projectId,
   storyId,
-  open: openProp,
 }: {
   projectId: string
   storyId: string
-  /** Set by the story card, which owns the toggle. Without it the box shows its own toggle. */
-  open?: boolean
 }) {
-  const [selfOpen, setOpen] = useState(false)
-  const open = openProp ?? selfOpen
   const [format, setFormat] = useState<RewriteFormat>('short')
   const [take, setTake] = useState('')
   const [result, setResult] = useState<string | null>(null)
@@ -50,14 +45,6 @@ export default function RewriteBox({
       setResult(response.text)
       setCopied(false)
     })
-  }
-
-  if (!open) {
-    return (
-      <Button variant="text" size="small" onClick={() => setOpen(true)} sx={{ alignSelf: 'flex-start' }}>
-        {fa.rewrite.open}
-      </Button>
-    )
   }
 
   return (

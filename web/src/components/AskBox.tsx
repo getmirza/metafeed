@@ -25,15 +25,10 @@ type AskResponse = {
 export default function AskBox({
   projectId,
   storyId,
-  open: openProp,
 }: {
   projectId: string
   storyId: string
-  /** Set by the story card, which owns the toggle. Without it the box shows its own toggle. */
-  open?: boolean
 }) {
-  const [selfOpen, setOpen] = useState(false)
-  const open = openProp ?? selfOpen
   const [question, setQuestion] = useState('')
   const [result, setResult] = useState<AskResponse | null>(null)
   const action = useAction()
@@ -51,20 +46,6 @@ export default function AskBox({
       })
       setResult(response)
     })
-  }
-
-  if (!open) {
-    return (
-      <Link
-        href="#"
-        onClick={(event) => {
-          event.preventDefault()
-          setOpen(true)
-        }}
-      >
-        {fa.ask.open}
-      </Link>
-    )
   }
 
   return (
