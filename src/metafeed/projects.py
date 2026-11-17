@@ -28,6 +28,16 @@ class ProjectError(ValueError):
     pass
 
 
+def project_settings(project: dict, default_feed_cap: int) -> dict:
+    """The project's settings with every key filled. A missing key means the default."""
+    stored = project.get("settings") or {}
+    return {
+        "outside_enabled": stored.get("outside_enabled", True),
+        "feed_cap": stored.get("feed_cap", default_feed_cap),
+        "in_all_feed": stored.get("in_all_feed", True),
+    }
+
+
 def _short_hash(value: str) -> str:
     return hashlib.sha256(value.encode()).hexdigest()[:16]
 

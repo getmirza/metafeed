@@ -315,3 +315,182 @@ def test_catalog_lists_enabled_feeds_only(db, two):
 def test_is_public_url_addresses(monkeypatch, ip, ok):
     monkeypatch.setattr(fetch, "_resolve", lambda host: [ip])
     assert fetch.is_public_url("https://host.test/x") is ok
+
+
+# ---------- V04: settings, week numbers, catalog by topic ----------
+
+DEFAULTS = {"outside_enabled": True, "feed_cap": 15, "in_all_feed": True}
+
+
+def test_settings_defaults_are_filled(two):
+    a, _ = two
+    created = make(a).json()
+    assert created["settings"] == DEFAULTS
+    assert a.get(f"/api/v1/projects/{created['id']}").json()["settings"] == DEFAULTS
+
+
+def test_settings_on_create_and_patch_round_trip(db, two):
+    a, _ = two
+    pid = make(a, settings={"feed_cap": 5}).json()["id"]
+    got = a.get(f"/api/v1/projects/{pid}").json()["settings"]
+    assert got == {**DEFAULTS, "feed_cap": 5}
+    r = a.patch(f"/api/v1/projects/{pid}", json={"settings": {"outside_enabled": False}})
+    assert r.status_code == 200
+    assert r.json()["settings"] == {"outside_enabled": False, "feed_cap": 5, "in_all_feed": True}
+    # a patch without settings leaves them; only the given keys are stored
+    a.patch(f"/api/v1/projects/{pid}", json={"title": "عنوان تازه"})
+    assert db.projects.find_one({"_id": pid})["settings"] == {
+        "feed_cap": 5,
+        "outside_enabled": False,
+    }
+    a.patch(f"/api/v1/projects/{pid}", json={"settings": {"in_all_feed": False, "feed_cap": 15}})
+    assert a.get(f"/api/v1/projects/{pid}").json()["settings"] == {
+        "outside_enabled": False,
+        "feed_cap": 15,
+        "in_all_feed": False,
+    }
+
+
+@pytest.mark.parametrize("cap", [2, 16, 0, -1])
+def test_feed_cap_out_of_range_is_422(two, cap):
+    a, _ = two
+    assert make(a, settings={"feed_cap": cap}).status_code == 422
+    pid = make(a).json()["id"]
+    assert (
+        a.patch(f"/api/v1/projects/{pid}", json={"settings": {"feed_cap": cap}}).status_code == 422
+    )
+
+
+def test_settings_write_is_owner_only(two):
+    a, b = two
+    pid = make(a).json()["id"]
+    r = b.patch(f"/api/v1/projects/{pid}", json={"settings": {"feed_cap": 4}})
+    assert r.status_code == 404
+    assert a.get(f"/api/v1/projects/{pid}").json()["settings"] == DEFAULTS
+
+
+def test_week_numbers(db, two):
+    from datetime import UTC, datetime, timedelta
+
+    a, _ = two
+    pid = make(a).json()["id"]
+    now = datetime.now(UTC)
+    for sid in ("feed-a", "feed-b"):
+        add_source(db, sid, "rss", f"https://example.com/{sid}")
+        a.post(
+            f"/api/v1/projects/{pid}/sources",
+            json={"kind": "rss", "url": f"https://example.com/{sid}"},
+        )
+
+    def item(n, sid, days):
+        db.items.insert_one(
+            {
+                "_id": n,
+                "url": f"https://example.com/{n}",
+                "source_id": sid,
+                "fetched_at": now - timedelta(days=days),
+            }
+        )
+
+    item("i1", "feed-a", 1)
+    item("i2", "feed-a", 6)
+    item("i3", "feed-a", 9)  # older than a week
+    item("i4", "feed-b", 2)
+    db.clusters.insert_many(
+        [
+            {"_id": "c1", "rep_source_id": "feed-a"},
+            {"_id": "c2", "rep_source_id": "feed-a"},
+            {"_id": "c3", "rep_source_id": "feed-b"},
+            {"_id": "c4", "rep_source_id": "feed-a"},
+        ]
+    )
+
+    def entry(cid, days, project=pid):
+        db.feed_entries.insert_one(
+            {
+                "_id": f"{project}:{cid}:{days}",
+                "project_id": project,
+                "cluster_id": cid,
+                "created_at": now - timedelta(days=days),
+            }
+        )
+
+    entry("c1", 1)
+    entry("c2", 3)
+    entry("c3", 2)
+    entry("c4", 10)  # older than a week
+    entry("c1", 1, project="other")
+    for cid, kind, days in (("c1", "add", 1), ("c2", "add", 8), ("c3", "reject", 1)):
+        db.reactions.insert_one(
+            {
+                "_id": f"{pid}:{cid}",
+                "project_id": pid,
+                "cluster_id": cid,
+                "kind": kind,
+                "updated_at": now - timedelta(days=days),
+            }
+        )
+    detail = a.get(f"/api/v1/projects/{pid}").json()
+    by_url = {s["url"]: s for s in detail["sources"]}
+    assert (
+        by_url["https://example.com/feed-a"]["week_items"],
+        by_url["https://example.com/feed-a"]["week_picked"],
+    ) == (2, 2)
+    assert (
+        by_url["https://example.com/feed-b"]["week_items"],
+        by_url["https://example.com/feed-b"]["week_picked"],
+    ) == (1, 1)
+    assert detail["week"] == {"items": 3, "picked": 3, "saved": 1}
+
+
+def test_week_numbers_are_zero_for_an_empty_project(two):
+    a, _ = two
+    d = make(a).json()
+    assert d["week"] == {"items": 0, "picked": 0, "saved": 0}
+
+
+def _catalog_fixture(db):
+    for sid, title, kw in (
+        ("c-news", "اخبار عمومی", ["خبر", "سیاست"]),
+        ("c-ai", "هوش مصنوعی", ["مدل", "زبانی", "AI"]),
+        ("c-ai2", "مقالات زبان", ["مدل", "زبانی", "هوش"]),
+        ("c-none", "ورزش", ["فوتبال"]),
+    ):
+        add_source(db, sid, "rss", f"https://example.com/{sid}", catalog=True)
+        db.sources.update_one({"_id": sid}, {"$set": {"title": title, "keywords": kw}})
+
+
+def test_catalog_without_topic_is_unchanged(db, two):
+    _catalog_fixture(db)
+    rows = two[0].get("/api/v1/catalog").json()
+    assert [r["id"] for r in rows] == ["c-ai", "c-ai2", "c-news", "c-none"]
+    assert all("match" not in r for r in rows)
+
+
+def test_catalog_ranked_by_topic(db, two):
+    _catalog_fixture(db)
+    rows = two[0].get("/api/v1/catalog", params={"topic": "مدل‌های زبانی و هوش مصنوعی"}).json()
+    # words: مدلهای(no) زبانی هوش مصنوعی; c-ai: title هوش مصنوعی + زبانی = 3; c-ai2: زبانی, هوش = 2
+    assert [(r["id"], r["match"]) for r in rows] == [
+        ("c-ai", 3),
+        ("c-ai2", 2),
+        ("c-news", 0),
+        ("c-none", 0),
+    ]
+
+
+def test_catalog_topic_length_is_validated(db, two):
+    assert two[0].get("/api/v1/catalog", params={"topic": "کوتاه"}).status_code == 422
+    assert two[0].get("/api/v1/catalog", params={"topic": "x" * 501}).status_code == 422
+
+
+def test_seed_catalog_feeds_have_keywords():
+    from pathlib import Path
+
+    import yaml
+
+    data = yaml.safe_load(
+        (Path(__file__).parent.parent / "seeds" / "catalog.yaml").read_text("utf-8")
+    )
+    for feed in data["sources"]:
+        assert 5 <= len(feed["keywords"]) <= 10, feed["id"]

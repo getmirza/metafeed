@@ -22,7 +22,7 @@ from pymongo.database import Database
 from metafeed.dedupe import assign_clusters, from_list, make_minhash, to_list
 from metafeed.llm import BudgetExceeded, LLMError
 from metafeed.log import log_event
-from metafeed.projects import source_origins
+from metafeed.projects import project_settings, source_origins
 from metafeed.text import content_hash, detect_lang, display_text, normalize_text, tokens
 
 TEHRAN = ZoneInfo("Asia/Tehran")
@@ -383,6 +383,7 @@ def match_stage(
     taste = project_taste(db, project)
     terms = list(dict.fromkeys([*topic_terms(db, llm, project, trace_id), *taste_terms(taste)]))
     origins = source_origins(db, project)
+    outside_enabled = project_settings(project, 0)["outside_enabled"]
     day = day_key(now)
     excluded = taste.reacted_cluster_ids | shown_before(db, pid, day)
     # at most top_n judge calls per project per day, counted per call (re-judging after a reaction
@@ -421,7 +422,7 @@ def match_stage(
         )
         if origin == "own":
             score = score + OWN_SOURCE_BONUS if matched else UNMATCHED_OWN_SCORE
-        elif len(matched) < OUTSIDE_MIN_TERMS:
+        elif not outside_enabled or len(matched) < OUTSIDE_MIN_TERMS:
             continue
         candidates.append((score, cluster, origin))
     candidates.sort(key=lambda c: (-c[0], c[1]["_id"]))
@@ -737,6 +738,9 @@ def run_project_stages(db, llm, project, now, settings, trace_id: str, stages: d
     still run. A budget stop still assembles what is already judged and summarised.
     """
     pid = project["_id"]
+    own = project_settings(project, settings.feed_cap)
+    cap = min(own["feed_cap"], settings.feed_cap)
+    outside_max = settings.outside_max if own["outside_enabled"] else 0
     plan = (
         (
             "match",
@@ -751,17 +755,15 @@ def run_project_stages(db, llm, project, now, settings, trace_id: str, stages: d
                 llm,
                 project,
                 now,
-                settings.feed_cap,
+                cap,
                 settings.window_hours,
-                settings.outside_max,
+                outside_max,
                 trace_id,
             ),
         ),
         (
             "assemble",
-            lambda: assemble_stage(
-                db, project, now, settings.feed_cap, settings.window_hours, settings.outside_max
-            ),
+            lambda: assemble_stage(db, project, now, cap, settings.window_hours, outside_max),
         ),
     )
     statuses: list[str] = []
