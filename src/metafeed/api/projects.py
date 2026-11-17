@@ -1,6 +1,7 @@
 """Projects, sources and the catalog. Ownership: a project the caller may not read is a 404."""
 
 import uuid
+from collections import defaultdict
 from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import Annotated
@@ -20,6 +21,7 @@ from metafeed.projects import (
     remove_source,
     upsert_project,
 )
+from metafeed.stages import day_key
 from metafeed.text import canonical_url
 
 MAX_PROJECTS = 10
@@ -87,7 +89,28 @@ def build_projects_router(current_user: Callable[..., CurrentUser]) -> APIRouter
                 ]
             )
         }
-        return [_summary(p, counts.get(p["_id"], 0)) for p in projects]
+        today = defaultdict(list)  # project id -> story ids in today's feed
+        for e in db.feed_entries.find(
+            {
+                "project_id": {"$in": [p["_id"] for p in projects]},
+                "day": day_key(datetime.now(UTC)),
+            },
+            {"project_id": 1, "cluster_id": 1},
+        ):
+            today[e["project_id"]].append(e["cluster_id"])
+        seen = {
+            d["cluster_id"]
+            for d in db.seen.find(
+                {"user_id": user.id, "cluster_id": {"$in": [c for v in today.values() for c in v]}}
+            )
+        }
+        return [
+            {
+                **_summary(p, counts.get(p["_id"], 0)),
+                "unread": sum(1 for c in today[p["_id"]] if c not in seen),
+            }
+            for p in projects
+        ]
 
     @router.post("/projects", status_code=201)
     def create_project(body: ProjectCreate, user: User, db: Db) -> dict:

@@ -77,7 +77,7 @@ def test_create_list_get(db, two):
     assert p["visibility"] == "public" and p["sources"] == [] and p["source_count"] == 0
     assert db.projects.find_one({"_id": p["id"]})["user_id"] == "alice"
     assert a.get("/api/v1/projects").json() == [
-        {k: p[k] for k in ("id", "title", "topic", "visibility", "source_count")}
+        {**{k: p[k] for k in ("id", "title", "topic", "visibility", "source_count")}, "unread": 0}
     ]
     assert a.get(f"/api/v1/projects/{p['id']}").json()["title"] == "پروژه آزمایشی"
 

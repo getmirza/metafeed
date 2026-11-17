@@ -18,6 +18,8 @@ ENTRY_KEYS = {
     "published_at",
     "image",
     "kind",
+    "liked",
+    "seen",
 }
 BODY = "FULL ARTICLE BODY MUST NOT LEAK"
 
@@ -237,3 +239,93 @@ def test_feed_returns_image_and_kind_and_old_entries_default(db, two):
     assert entries["c2"]["kind"] == "video"
     assert entries["c1"]["image"] is None  # old entry without the fields
     assert entries["c1"]["kind"] == "article"
+
+
+def like(client, story="c1", pid="p1", method="put"):
+    return getattr(client, method)(f"/api/v1/projects/{pid}/stories/{story}/like")
+
+
+def seen_call(client, story="c1", pid="p1"):
+    return client.post(f"/api/v1/projects/{pid}/stories/{story}/seen")
+
+
+def flags(client, pid="p1"):
+    entries = client.get(f"/api/v1/projects/{pid}/feed").json()["entries"]
+    return {e["story_id"]: (e["liked"], e["seen"]) for e in entries}
+
+
+def test_like_and_unlike_are_idempotent_and_return_the_entry(db, two):
+    a, _ = two
+    setup(db)
+    r = like(a)
+    assert r.status_code == 200 and set(r.json()) == ENTRY_KEYS
+    assert r.json()["liked"] is True
+    assert like(a).json() == r.json()
+    assert db.likes.count_documents({"project_id": "p1", "cluster_id": "c1"}) == 1
+    assert flags(a) == {"c1": (True, True), "c2": (False, False)}
+    gone = like(a, method="delete")
+    assert gone.status_code == 200 and gone.json()["liked"] is False
+    assert like(a, method="delete").json()["liked"] is False
+    assert db.likes.count_documents({}) == 0
+    assert flags(a)["c1"] == (False, True)  # seen stays
+
+
+def test_like_is_owner_only_and_story_must_be_shown(db, two):
+    a, b = two
+    setup(db)
+    assert like(b).status_code == 404  # public project, not the owner
+    assert like(b, method="delete").status_code == 404
+    assert db.likes.count_documents({}) == 0
+    assert like(a, "missing").status_code == 404
+    seed_story(db, "c9")  # real story, never shown to this project
+    assert like(a, "c9").status_code == 404
+    assert like(a, pid="nope").status_code == 404
+    assert api(db).put("/api/v1/projects/p1/stories/c1/like").status_code == 401
+
+
+def test_a_like_never_adds_a_source_and_is_private(db, two):
+    a, b = two
+    setup(db)
+    like(a)
+    assert db.project_sources.count_documents({}) == 0
+    assert db.reactions.count_documents({}) == 0
+    assert flags(b)["c1"] == (False, False)  # bob reads the public feed: no trace of alice's like
+    assert "like" not in b.get("/api/v1/projects/p1/feed").text.replace('"liked"', "")
+
+
+def test_seen_is_idempotent_per_caller_and_a_reader_may_mark_it(db, two):
+    a, b = two
+    setup(db)
+    assert seen_call(a).status_code == 204
+    assert seen_call(a).status_code == 204
+    assert db.seen.count_documents({"user_id": "alice", "cluster_id": "c1"}) == 1
+    assert flags(a) == {"c1": (False, True), "c2": (False, False)}
+    assert flags(b)["c1"] == (False, False)
+    assert seen_call(b, "c2").status_code == 204  # public project: readable is enough
+    assert seen_call(a, "missing").status_code == 404
+    db.projects.update_one({"_id": "p1"}, {"$set": {"visibility": "private"}})
+    assert seen_call(b).status_code == 404
+
+
+def test_reactions_mark_seen(db, two):
+    a, _ = two
+    setup(db)
+    assert react(a, "add", "c1").json()["seen"] is True
+    assert react(a, "reject", "c2").json()["seen"] is True
+    assert db.seen.count_documents({"user_id": "alice"}) == 2
+
+
+def test_unread_counts_todays_entries_not_seen(db, two):
+    a, b = two
+    setup(db)
+    add_project(db, "p2", "اقتصاد و بازار ارز", user_id="alice")
+    seed_entry(db, "p1", "c1", day="2026-01-01")  # an old day never counts
+    unread = lambda c: {p["id"]: p["unread"] for p in c.get("/api/v1/projects").json()}  # noqa: E731
+    assert unread(a) == {"p1": 2, "p2": 0}
+    seen_call(a, "c1")
+    assert unread(a) == {"p1": 1, "p2": 0}
+    seen_call(a, "c1")
+    assert unread(a)["p1"] == 1
+    like(a, "c2")
+    assert unread(a)["p1"] == 0
+    assert b.get("/api/v1/projects").json() == []
