@@ -329,3 +329,158 @@ def test_unread_counts_todays_entries_not_seen(db, two):
     like(a, "c2")
     assert unread(a)["p1"] == 0
     assert b.get("/api/v1/projects").json() == []
+
+
+def combined_setup(db):
+    add_project(db, "p1", "هوش مصنوعی و مدل زبانی", user_id="alice")
+    add_project(db, "p2", "اقتصاد و بازار ارز", user_id="alice")
+    for cid in ("c1", "c2", "c3"):
+        seed_story(db, cid)
+    seed_entry(db, "p1", "c1", score=0.4)
+    seed_entry(db, "p1", "c2", score=0.9)
+    seed_entry(db, "p2", "c1", score=0.7)  # the same story as in p1, scored higher here
+    seed_entry(db, "p2", "c3", score=0.7)
+
+
+def test_combined_feed_merges_projects_and_removes_duplicate(db, two):
+    a, _ = two
+    combined_setup(db)
+    r = a.get("/api/v1/feed")
+    assert r.status_code == 200
+    body = r.json()
+    assert set(body) == {"day", "status", "entries"}
+    assert body["day"] == today() and body["status"] == "ready"
+    entries = body["entries"]
+    assert [e["story_id"] for e in entries] == ["c2", "c1", "c3"]  # score, then story id
+    assert all(set(e) == ENTRY_KEYS | {"projects"} for e in entries)
+    by_story = {e["story_id"]: e for e in entries}
+    assert [p["id"] for p in by_story["c1"]["projects"]] == ["p1", "p2"]
+    assert set(by_story["c1"]["projects"][0]) == {"id", "title"}
+    assert [p["id"] for p in by_story["c2"]["projects"]] == ["p1"]
+    assert BODY not in r.text and "secret-internal" not in r.text
+
+
+def test_combined_feed_skips_projects_left_out_and_other_users(db, two):
+    a, b = two
+    combined_setup(db)
+    add_project(db, "p3", "ورزش", user_id="bob")
+    seed_entry(db, "p3", "c2", score=1.0)
+    seed_entry(db, "p3", "c3", score=1.0)
+    db.projects.update_one({"_id": "p2"}, {"$set": {"settings": {"in_all_feed": False}}})
+    db.projects.update_one({"_id": "p1"}, {"$set": {"settings": {}}})  # missing key: included
+    entries = a.get("/api/v1/feed").json()["entries"]
+    assert [e["story_id"] for e in entries] == ["c2", "c1"]
+    assert all([p["id"] for p in e["projects"]] == ["p1"] for e in entries)
+    mine = b.get("/api/v1/feed").json()["entries"]
+    assert [e["story_id"] for e in mine] == ["c2", "c3"]
+    assert all([p["id"] for p in e["projects"]] == ["p3"] for e in mine)
+
+
+def test_combined_feed_status_day_and_validation(db, two):
+    a, b = two
+    add_project(db, "p1", "هوش مصنوعی و مدل زبانی", user_id="alice")
+    assert a.get("/api/v1/feed").json()["status"] == "not_run"
+    assert b.get("/api/v1/feed").json() == {"day": today(), "status": "not_run", "entries": []}
+    seed_job(db, ["p1"])
+    assert a.get("/api/v1/feed").json()["status"] == "empty"
+    seed_story(db, "c1")
+    seed_entry(db, "p1", "c1", day="2026-01-01")
+    r = a.get("/api/v1/feed?day=2026-01-01").json()
+    assert r["status"] == "ready" and len(r["entries"]) == 1
+    assert a.get("/api/v1/feed?day=nope").status_code == 422
+    assert a.get("/api/v1/feed?day=2026-13-40").status_code == 422
+
+
+def test_combined_feed_liked_and_seen_are_the_callers(db, two):
+    a, b = two
+    combined_setup(db)
+    like(a, "c2")
+    flags_of = lambda c: {  # noqa: E731
+        e["story_id"]: (e["liked"], e["seen"]) for e in c.get("/api/v1/feed").json()["entries"]
+    }
+    assert flags_of(a)["c2"] == (True, True)
+    assert flags_of(b) == {}
+
+
+def test_story_route(db, two):
+    a, b = two
+    setup(db)
+    seed_entry(db, "p1", "c1", day="2026-01-01", title="خبر قدیمی")
+    r = a.get("/api/v1/projects/p1/stories/c1")
+    assert r.status_code == 200
+    assert set(r.json()) == ENTRY_KEYS
+    assert r.json()["story_id"] == "c1" and r.json()["title"] == "خبر آزمایشی"  # newest day
+    assert BODY not in r.text and "secret-internal" not in r.text
+    assert a.get("/api/v1/projects/p1/stories/nope").status_code == 404
+    assert a.get("/api/v1/projects/zzz/stories/c1").status_code == 404
+    assert b.get("/api/v1/projects/p1/stories/c1").status_code == 200  # public: readable
+    db.projects.update_one({"_id": "p1"}, {"$set": {"visibility": "private"}})
+    assert b.get("/api/v1/projects/p1/stories/c1").status_code == 404
+
+
+ITEM_KEYS = {"title", "url", "published_at", "image", "kind", "story_id", "picked"}
+
+
+def seed_items(db, n=3):
+    source_id = db.project_sources.find_one({"project_id": "p1"})["source_id"]
+    for i in range(n):
+        db.items.insert_one(
+            {
+                "_id": f"it{i}",
+                "url": f"https://news.example/it{i}",
+                "title": f"مورد {i}",
+                "text": BODY,
+                "source_id": source_id,
+                "published_at": NOW + timedelta(minutes=i),
+                "fetched_at": NOW,
+                "image_url": f"https://news.example/{i}.jpg" if i == 2 else None,
+                "kind": "video" if i == 1 else None,
+                "cluster_id": f"c{i}" if i < 2 else None,
+            }
+        )
+
+
+def test_source_items(db, two):
+    a, b = two
+    add_project(db, "p1", "هوش مصنوعی و مدل زبانی", ["https://feeds.example/rss"], user_id="alice")
+    ref = db.project_sources.find_one({"project_id": "p1"})["_id"]
+    seed_items(db)
+    seed_story(db, "c0")
+    seed_entry(db, "p1", "c0")
+    seed_entry(db, "p2", "c1")  # another project's entry does not make c1 picked here
+    r = a.get(f"/api/v1/projects/p1/sources/{ref}/items")
+    assert r.status_code == 200
+    rows = r.json()
+    assert [x["title"] for x in rows] == ["مورد 2", "مورد 1", "مورد 0"]  # newest first
+    assert all(set(x) == ITEM_KEYS for x in rows)
+    assert rows[0]["image"] == "https://news.example/2.jpg" and rows[0]["kind"] == "article"
+    assert rows[1]["kind"] == "video" and rows[1]["story_id"] == "c1"
+    assert rows[0]["story_id"] is None
+    assert [x["picked"] for x in rows] == [False, False, True]
+    assert rows[0]["published_at"].startswith("2026-11-12T06:02:00")
+    assert BODY not in r.text and '"text"' not in r.text
+    assert b.get(f"/api/v1/projects/p1/sources/{ref}/items").status_code == 200  # public
+    db.projects.update_one({"_id": "p1"}, {"$set": {"visibility": "private"}})
+    assert b.get(f"/api/v1/projects/p1/sources/{ref}/items").status_code == 404
+
+
+def test_source_items_limit_and_foreign_source(db, two):
+    a, _ = two
+    add_project(db, "p1", "هوش مصنوعی و مدل زبانی", ["https://feeds.example/rss"], user_id="alice")
+    add_project(db, "p2", "اقتصاد و بازار ارز", ["https://feeds.example/rss"], user_id="alice")
+    ref = db.project_sources.find_one({"project_id": "p1"})["_id"]
+    other = db.project_sources.find_one({"project_id": "p2"})["_id"]
+    seed_items(db)
+    base = f"/api/v1/projects/p1/sources/{ref}/items"
+    assert len(a.get(base).json()) == 3
+    assert len(a.get(base + "?limit=2").json()) == 2
+    assert a.get(base + "?limit=1").status_code == 200
+    assert a.get(base + "?limit=50").status_code == 200
+    for bad in ("0", "51", "x"):
+        assert a.get(base + f"?limit={bad}").status_code == 422
+    assert a.get(f"/api/v1/projects/p1/sources/{other}/items").status_code == 404  # p2's source
+    assert a.get("/api/v1/projects/p1/sources/nope/items").status_code == 404
+    db.project_sources.insert_one(
+        {"_id": "p1:art", "project_id": "p1", "kind": "item", "url": "https://x.example/a"}
+    )
+    assert a.get("/api/v1/projects/p1/sources/p1:art/items").status_code == 404  # not an rss source
