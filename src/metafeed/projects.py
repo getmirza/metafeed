@@ -164,6 +164,7 @@ def remove_source(db: Database, project_id: str, source_ref: str) -> bool:
 PROJECT_OWNED = (
     "project_sources",
     "reactions",
+    "likes",
     "judgments",
     "feed_entries",
     "shown",
@@ -272,6 +273,31 @@ def react(db: Database, project_id: str, cluster_id: str, kind: str, now: dateti
         db.project_sources.delete_many(
             {"project_id": project_id, "kind": "item", "added_from_item_id": cluster["rep_item_id"]}
         )
+
+
+# ---------- likes and seen ----------
+
+
+def set_like(
+    db: Database, user_id: str, project_id: str, cluster_id: str, title: str, now: datetime
+) -> None:
+    """A private like. It is taste for the judge but never creates a project source."""
+    db.likes.update_one(
+        {"user_id": user_id, "project_id": project_id, "cluster_id": cluster_id},
+        {"$set": {"title": title}, "$setOnInsert": {"at": now}},
+        upsert=True,
+    )
+
+
+def remove_like(db: Database, user_id: str, project_id: str, cluster_id: str) -> None:
+    db.likes.delete_one({"user_id": user_id, "project_id": project_id, "cluster_id": cluster_id})
+
+
+def mark_seen(db: Database, user_id: str, cluster_id: str, now: datetime) -> None:
+    """Idempotent: the first time a user saw the story stays."""
+    db.seen.update_one(
+        {"user_id": user_id, "cluster_id": cluster_id}, {"$setOnInsert": {"at": now}}, upsert=True
+    )
 
 
 # ---------- what a project reads ----------

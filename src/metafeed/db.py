@@ -38,6 +38,10 @@ def ensure_indexes(db: Database) -> None:
         unique=True,
         **has_project,
     )
+    db.likes.create_index(
+        [("user_id", ASCENDING), ("project_id", ASCENDING), ("cluster_id", ASCENDING)], unique=True
+    )
+    db.seen.create_index([("user_id", ASCENDING), ("cluster_id", ASCENDING)], unique=True)
     db.shown.create_index([("project_id", ASCENDING), ("first_day", ASCENDING)])
     db.llm_calls.create_index([("trace_id", ASCENDING)])
     db.jobs.create_index([("started_at", ASCENDING)])

@@ -11,7 +11,7 @@ from metafeed.api.auth import CurrentUser
 from metafeed.api.deps import get_db
 from metafeed.api.projects import _readable, _writable
 from metafeed.api.schemas import ReactionBody
-from metafeed.projects import ProjectError, react
+from metafeed.projects import ProjectError, mark_seen, react, remove_like, set_like
 from metafeed.stages import day_key
 
 DAYS_LISTED = 14
@@ -40,7 +40,25 @@ def _links(db: Database, entry: dict) -> list[dict]:
     return out
 
 
-def _entry_out(db: Database, entry: dict) -> dict:
+def _flags(db: Database, user_id: str, project_id: str, cluster_ids: list[str]):
+    """The caller's own liked and seen story ids. Nobody else's likes are read."""
+    liked = {
+        d["cluster_id"]
+        for d in db.likes.find(
+            {"user_id": user_id, "project_id": project_id, "cluster_id": {"$in": cluster_ids}}
+        )
+    }
+    seen = {
+        d["cluster_id"]
+        for d in db.seen.find({"user_id": user_id, "cluster_id": {"$in": cluster_ids}})
+    }
+    return liked, seen
+
+
+def _entry_out(db: Database, entry: dict, user_id: str | None = None, flags=None) -> dict:
+    if flags is None:
+        flags = _flags(db, user_id, entry["project_id"], [entry["cluster_id"]]) if user_id else ()
+    liked, seen = flags or (set(), set())
     fresh = _aware(entry.get("fresh_at"))
     out = {
         "story_id": entry["cluster_id"],
@@ -54,10 +72,21 @@ def _entry_out(db: Database, entry: dict) -> dict:
         "published_at": fresh.isoformat() if fresh else None,
         "image": entry.get("image_url"),
         "kind": entry.get("kind") or "article",
+        "liked": entry["cluster_id"] in liked,
+        "seen": entry["cluster_id"] in seen,
     }
     if entry.get("original_title"):
         out["original_title"] = entry["original_title"]
     return out
+
+
+def _shown_entry(db: Database, project_id: str, story_id: str) -> dict:
+    entry = db.feed_entries.find_one(
+        {"project_id": project_id, "cluster_id": story_id}, sort=[("day", -1)]
+    )
+    if entry is None:
+        raise HTTPException(status_code=404, detail="not_found")
+    return entry
 
 
 def _job_covered(db: Database, project_id: str, day: str) -> bool:
@@ -106,7 +135,9 @@ def build_feed_router(current_user: Callable[..., CurrentUser]) -> APIRouter:
             status = "ready"
         else:
             status = "empty" if _job_covered(db, project_id, day) else "not_run"
-        return {"day": day, "status": status, "entries": [_entry_out(db, e) for e in entries]}
+        flags = _flags(db, user.id, project_id, [e["cluster_id"] for e in entries])
+        out = [_entry_out(db, e, user.id, flags) for e in entries]
+        return {"day": day, "status": status, "entries": out}
 
     @router.get("/projects/{project_id}/feed/days")
     def feed_days(project_id: str, user: User, db: Db) -> dict:
@@ -117,11 +148,7 @@ def build_feed_router(current_user: Callable[..., CurrentUser]) -> APIRouter:
     @router.post("/projects/{project_id}/stories/{story_id}/reaction")
     def react_to_story(project_id: str, story_id: str, body: ReactionBody, user: User, db: Db):
         _writable(db, user, project_id)
-        entry = db.feed_entries.find_one(
-            {"project_id": project_id, "cluster_id": story_id}, sort=[("day", -1)]
-        )
-        if entry is None:  # only stories the project was shown can be reacted to
-            raise HTTPException(status_code=404, detail="not_found")
+        entry = _shown_entry(db, project_id, story_id)  # only shown stories can be reacted to
         try:
             react(db, project_id, story_id, body.kind, datetime.now(UTC))
         except ProjectError:
@@ -129,6 +156,30 @@ def build_feed_router(current_user: Callable[..., CurrentUser]) -> APIRouter:
         db.feed_entries.update_many(
             {"project_id": project_id, "cluster_id": story_id}, {"$set": {"reaction": body.kind}}
         )
-        return _entry_out(db, db.feed_entries.find_one({"_id": entry["_id"]}))
+        mark_seen(db, user.id, story_id, datetime.now(UTC))
+        return _entry_out(db, db.feed_entries.find_one({"_id": entry["_id"]}), user.id)
+
+    @router.put("/projects/{project_id}/stories/{story_id}/like")
+    def like_story(project_id: str, story_id: str, user: User, db: Db):
+        _writable(db, user, project_id)
+        entry = _shown_entry(db, project_id, story_id)
+        cluster = db.clusters.find_one({"_id": story_id}, {"title": 1})
+        now = datetime.now(UTC)
+        set_like(db, user.id, project_id, story_id, (cluster or entry)["title"], now)
+        mark_seen(db, user.id, story_id, now)
+        return _entry_out(db, entry, user.id)
+
+    @router.delete("/projects/{project_id}/stories/{story_id}/like")
+    def unlike_story(project_id: str, story_id: str, user: User, db: Db):
+        _writable(db, user, project_id)
+        entry = _shown_entry(db, project_id, story_id)
+        remove_like(db, user.id, project_id, story_id)
+        return _entry_out(db, entry, user.id)
+
+    @router.post("/projects/{project_id}/stories/{story_id}/seen", status_code=204)
+    def see_story(project_id: str, story_id: str, user: User, db: Db) -> None:
+        _readable(db, user, project_id)
+        _shown_entry(db, project_id, story_id)
+        mark_seen(db, user.id, story_id, datetime.now(UTC))
 
     return router

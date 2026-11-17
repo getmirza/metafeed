@@ -237,6 +237,10 @@ def project_taste(db: Database, project: dict) -> Taste:
         bucket = taste.added_titles if r["kind"] == "add" else taste.rejected_titles
         if len(bucket) < TASTE_EXAMPLES:
             bucket.append(r["title"])
+    likes = list(db.likes.find({"project_id": project["_id"]}).sort("at", -1))
+    for like in likes:  # liked titles share the list of added titles, without duplicates
+        if len(taste.added_titles) < TASTE_EXAMPLES and like["title"] not in taste.added_titles:
+            taste.added_titles.append(like["title"])
     added_items = [
         ps["item_id"]
         for ps in db.project_sources.find({"project_id": project["_id"], "kind": "item"})
@@ -250,13 +254,14 @@ def project_taste(db: Database, project: dict) -> Taste:
         if item["_id"] in added_items and item["title"] not in taste.added_titles:
             if len(taste.added_titles) < TASTE_EXAMPLES:
                 taste.added_titles.append(item["title"])
-    marker = json.dumps(
-        [
-            project["topic"],
-            sorted((r["cluster_id"], r["kind"]) for r in reactions),
-            sorted(added_items),
-        ]
-    )
+    parts = [
+        project["topic"],
+        sorted((r["cluster_id"], r["kind"]) for r in reactions),
+        sorted(added_items),
+    ]
+    if likes:  # only then, so projects without likes keep their version
+        parts.append(sorted(like["cluster_id"] for like in likes))
+    marker = json.dumps(parts)
     taste.version = hashlib.sha256(marker.encode()).hexdigest()[:12]
     return taste
 
