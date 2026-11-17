@@ -3,10 +3,15 @@
 A feed reader that replaces social media, for content repurposing. Planned address:
 feed.getmirza.ir. This step is the backend only (no UI, no sign-in) and reads **RSS only**.
 
-## v1
+## v1 and v2
+
+Metafeed v2 (phase 1) is the same service with a feed-reader look: rows with pictures, a private
+like, a combined feed over all projects, read/unread, a post page, one assistant menu, a project
+page with settings, and a "me" page. See the [v2 plan](docs/v2/PLAN.md) and the
+[v2 human test](docs/v2/HUMAN_TEST.md). The test address is `https://getmirza.ir/feed/`.
 
 Metafeed v1 is a signed-in web feed for projects, daily story suggestions, reactions, questions,
-and content rewrites. The owner runs the test stack at `feed.getmirza.ir` with Mongo, an API service,
+and content rewrites. The owner runs the test stack at `getmirza.ir/feed/` (`feed.getmirza.ir` redirects there) with Mongo, an API service,
 and a worker from `docker-compose.test.yml`. See the [operator runbook](docs/v1/RUNBOOK.md) and
 the [human test](docs/v1/HUMAN_TEST.md).
 
@@ -100,17 +105,25 @@ docker compose -p metafeed-dev run --rm app sh -c 'ruff check --no-cache src tes
 | `METAFEED_OUTSIDE_MAX` | `5` | Most outside suggestions in one day's feed |
 | `METAFEED_FETCH_CATALOG` | `1` | Also fetch enabled catalog feeds (so outside suggestions exist) |
 | `METAFEED_DEDUPE_THRESHOLD` | `0.5` | MinHash Jaccard threshold for the same story |
+| `METAFEED_USER_CALLS_PER_DAY`, `METAFEED_USER_CALL_BUDGET_USD` | `30`, `0.01` | Per user and UTC day, the number of LLM calls in the assistant, ask and rewrite together; and the spend cap of one such call. `why` and stored answers cost no call. |
 | `METAFEED_USSO_BASE_URL` | `https://sso.getmirza.ir` | Mirza sign-in service; JWKS at `<base>/.well-known/jwks.json` |
 | `METAFEED_AUTH_FAKE_USER` | unset | Tests and local runs only: this id is the signed-in user. Refused when `METAFEED_ENV=production`. |
 | `METAFEED_ENV` | `development` | Set `production` on any shared address |
 
 ## Data
 
-`users`, `projects` (`user_id`, `title`, `topic`, `visibility`, `created`, cached `terms_cache`),
+`users`, `projects` (`user_id`, `title`, `topic`, `visibility`, `created`, cached `terms_cache`, and
+`settings`: `outside_enabled` default true, `feed_cap` 3 to 15 with `METAFEED_FEED_CAP` as the
+default, `in_all_feed` default true; a missing key means the default),
 `project_sources` (`project_id`, `kind` rss|item, `url`, `source_id` or `item_id`,
 `added_from_item_id`), `reactions` (`user_id`, `project_id`, `cluster_id`, `item_id`, `kind`
-add|reject), `sources` (fetch registry: one per feed URL; catalog feeds have `catalog: true`),
-`items` (unique by canonical URL), `clusters` (one story; cached `summary`; `rep_text` keeps
+add|reject), `likes` (`user_id`, `project_id`, `cluster_id`, `title`, `at`; private, unique per
+user, project and story; taste for the judge, never a source), `seen` (`user_id`, `cluster_id`,
+`at`; set when a post is opened or a reaction is made), `assist_cache` (`_id` =
+`<story>:<action>`, `text`, `at`; the answer of the assistant actions `summary` and `notes`,
+shared by all users; never expires; `ask` and rewrite are not cached), `user_calls` (`user_id`, `day`, `kind`, `cost`; one per LLM
+call of a user, counted against the daily cap), `sources` (fetch registry: one per feed URL; catalog feeds have `catalog: true`),
+`items` (unique by canonical URL; `image_url`, https only, and `kind` article|video, set on fetch), `clusters` (one story; cached `summary`; `rep_text` keeps
 half-spaces for people and the LLM, `rep_text_norm` is the matching key only), `judgments` (per
 project and story, with `taste_version`, `origin`, `day`), `feed_entries` (per project, day and
 story; `outside`, `origin`, `reaction`), `shown` (first day each story reached a project's feed;
