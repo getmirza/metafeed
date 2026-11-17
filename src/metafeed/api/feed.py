@@ -15,6 +15,7 @@ from metafeed.projects import ProjectError, mark_seen, react, remove_like, set_l
 from metafeed.stages import day_key
 
 DAYS_LISTED = 14
+MAX_ITEMS = 50
 DAY_PATTERN = r"^\d{4}-\d{2}-\d{2}$"
 
 
@@ -106,10 +107,57 @@ def _job_covered(db: Database, project_id: str, day: str) -> bool:
     return any(day_key(_aware(j["ended_at"])) == day for j in jobs)
 
 
+def _day_or_today(day: str | None) -> str:
+    if day is None:
+        return day_key(datetime.now(UTC))
+    try:
+        datetime.fromisoformat(day)
+    except ValueError:
+        raise HTTPException(status_code=422, detail="invalid_request") from None
+    return day
+
+
 def build_feed_router(current_user: Callable[..., CurrentUser]) -> APIRouter:
     router = APIRouter(prefix="/api/v1")
     User = Annotated[CurrentUser, Depends(current_user)]
     Db = Annotated[Database, Depends(get_db)]
+
+    @router.get("/feed")
+    def get_combined_feed(
+        user: User, db: Db, day: Annotated[str | None, Query(pattern=DAY_PATTERN)] = None
+    ) -> dict:
+        """One day of every owned project that is in the combined feed, one row per story."""
+        day = _day_or_today(day)
+        owned = db.projects.find({"user_id": user.id}).sort("created", 1)
+        projects = [
+            p for p in owned if (p.get("settings") or {}).get("in_all_feed", True) is not False
+        ]
+        titles = {p["_id"]: p["title"] for p in projects}
+        rows = list(db.feed_entries.find({"project_id": {"$in": list(titles)}, "day": day}))
+        best: dict[str, dict] = {}
+        owners: dict[str, list[str]] = {}
+        for e in rows:
+            story = e["cluster_id"]
+            owners.setdefault(story, []).append(e["project_id"])
+            if story not in best or e["score"] > best[story]["score"]:
+                best[story] = e
+        kept = sorted(best.values(), key=lambda e: (-e["score"], e["cluster_id"]))
+        flags = {
+            pid: _flags(db, user.id, pid, [e["cluster_id"] for e in kept if e["project_id"] == pid])
+            for pid in {e["project_id"] for e in kept}
+        }
+        out = []
+        for e in kept:
+            entry = _entry_out(db, e, user.id, flags[e["project_id"]])
+            ids = sorted(owners[e["cluster_id"]], key=list(titles).index)
+            out.append({**entry, "projects": [{"id": i, "title": titles[i]} for i in ids]})
+        if out:
+            status = "ready"
+        elif any(_job_covered(db, pid, day) for pid in titles):
+            status = "empty"
+        else:
+            status = "not_run"
+        return {"day": day, "status": status, "entries": out}
 
     @router.get("/projects/{project_id}/feed")
     def get_feed(
@@ -119,13 +167,7 @@ def build_feed_router(current_user: Callable[..., CurrentUser]) -> APIRouter:
         day: Annotated[str | None, Query(pattern=DAY_PATTERN)] = None,
     ) -> dict:
         _readable(db, user, project_id)
-        if day is None:
-            day = day_key(datetime.now(UTC))
-        else:
-            try:
-                datetime.fromisoformat(day)
-            except ValueError:
-                raise HTTPException(status_code=422, detail="invalid_request") from None
+        day = _day_or_today(day)
         entries = list(
             db.feed_entries.find({"project_id": project_id, "day": day}).sort(
                 [("score", -1), ("cluster_id", 1)]
@@ -144,6 +186,67 @@ def build_feed_router(current_user: Callable[..., CurrentUser]) -> APIRouter:
         _readable(db, user, project_id)
         days = sorted(db.feed_entries.distinct("day", {"project_id": project_id}), reverse=True)
         return {"days": days[:DAYS_LISTED]}
+
+    @router.get("/projects/{project_id}/stories/{story_id}")
+    def get_story(project_id: str, story_id: str, user: User, db: Db) -> dict:
+        _readable(db, user, project_id)
+        return _entry_out(db, _shown_entry(db, project_id, story_id), user.id)
+
+    @router.get("/projects/{project_id}/sources/{source_ref}/items")
+    def source_items(
+        project_id: str,
+        source_ref: str,
+        user: User,
+        db: Db,
+        limit: Annotated[int, Query(ge=1, le=MAX_ITEMS)] = 30,
+    ) -> list[dict]:
+        """The newest items of one rss source. The article text is never part of the answer."""
+        _readable(db, user, project_id)
+        source = db.project_sources.find_one(
+            {"_id": source_ref, "project_id": project_id, "kind": "rss"}
+        )
+        if source is None:
+            raise HTTPException(status_code=404, detail="not_found")
+        items = list(
+            db.items.find(
+                {"source_id": source["source_id"]},
+                {
+                    "title": 1,
+                    "url": 1,
+                    "published_at": 1,
+                    "image_url": 1,
+                    "kind": 1,
+                    "cluster_id": 1,
+                },
+            )
+            .sort([("published_at", -1), ("fetched_at", -1)])
+            .limit(limit)
+        )
+        picked = {
+            e["cluster_id"]
+            for e in db.feed_entries.find(
+                {
+                    "project_id": project_id,
+                    "cluster_id": {"$in": [i["cluster_id"] for i in items if i.get("cluster_id")]},
+                },
+                {"cluster_id": 1},
+            )
+        }
+        out = []
+        for i in items:
+            published = _aware(i.get("published_at"))
+            out.append(
+                {
+                    "title": i["title"],
+                    "url": i["url"],
+                    "published_at": published.isoformat() if published else None,
+                    "image": i.get("image_url"),
+                    "kind": i.get("kind") or "article",
+                    "story_id": i.get("cluster_id"),
+                    "picked": i.get("cluster_id") in picked,
+                }
+            )
+        return out
 
     @router.post("/projects/{project_id}/stories/{story_id}/reaction")
     def react_to_story(project_id: str, story_id: str, body: ReactionBody, user: User, db: Db):
