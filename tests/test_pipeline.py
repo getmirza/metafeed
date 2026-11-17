@@ -316,3 +316,16 @@ def test_reachable_source_with_no_items_is_counted_as_empty(db):
     assert counts["sources_ok"] == 1
     assert counts["sources_empty"] == 1
     assert db.sources.find_one({"_id": "quiet"})["fail_count"] == 0
+
+
+def test_feed_entry_carries_the_lead_items_picture_and_kind(db):
+    _seed(db)
+    routes = _routes()
+    pic = '&lt;img src="https://tech.example/pic.jpg"&gt;' + AI_TEXT
+    routes[TECH_URL] = (200, rss([("مدل جدید", "https://tech.example/ai", pic)]))
+    _run(db, routes, "run-pic", NOW)
+    ai = db.feed_entries.find_one({"project_id": "ai"})
+    assert ai["image_url"] == "https://tech.example/pic.jpg"
+    assert ai["kind"] == "article"
+    economy = db.feed_entries.find_one({"project_id": "economy"})
+    assert economy["image_url"] is None
