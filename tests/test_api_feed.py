@@ -354,7 +354,8 @@ def test_combined_feed_merges_projects_and_removes_duplicate(db, two):
     assert [e["story_id"] for e in entries] == ["c2", "c1", "c3"]  # score, then story id
     assert all(set(e) == ENTRY_KEYS | {"projects"} for e in entries)
     by_story = {e["story_id"]: e for e in entries}
-    assert [p["id"] for p in by_story["c1"]["projects"]] == ["p1", "p2"]
+    # the project whose entry is shown comes first, so a like goes where its flag is read
+    assert [p["id"] for p in by_story["c1"]["projects"]] == ["p2", "p1"]
     assert set(by_story["c1"]["projects"][0]) == {"id", "title"}
     assert [p["id"] for p in by_story["c2"]["projects"]] == ["p1"]
     assert BODY not in r.text and "secret-internal" not in r.text
