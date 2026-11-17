@@ -29,8 +29,10 @@ const projects = [
 ]
 const detail = {
   ...projects[0],
+  settings: { outside_enabled: true, feed_cap: 9, in_all_feed: true },
+  week: { items: 5, picked: 2, saved: 1 },
   sources: [
-    { id: 's1', kind: 'rss', url: 'https://a.example/feed', title: 'هکرنیوز' },
+    { id: 's1', kind: 'rss', url: 'https://a.example/feed', title: 'هکرنیوز', week_items: 5, week_picked: 2 },
     { id: 's2', kind: 'item', url: 'https://a.example/x', title: 'یک مطلب تکی' },
   ],
 }
@@ -53,8 +55,8 @@ function renderAt(path: string) {
 afterEach(() => vi.unstubAllGlobals())
 
 test.each([
-  ['/', fa.projects.title],
-  ['/new', fa.newProject.title],
+  ['/', fa.shell.soon],
+  ['/new', fa.projectPage.build],
   ['/me', fa.shell.soon],
   ['/p/p1/s/x1', fa.shell.soon],
   ['/nope', fa.notFound.title],
@@ -76,7 +78,7 @@ test('/p/:id/sources redirects to settings', async () => {
   setWidth(390)
   mockApi(routes)
   renderAt('/p/p1/sources')
-  expect(await screen.findByText(fa.sources.settings)).toBeInTheDocument()
+  expect(await screen.findByText(fa.projectPage.settingsTitle)).toBeInTheDocument()
 })
 
 test('narrow: tabs select the open project, bottom bar shows, no sidebar', async () => {

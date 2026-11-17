@@ -3,13 +3,19 @@ import useMediaQuery from '@mui/material/useMediaQuery'
 import { type ReactNode, useEffect, useState } from 'react'
 import { matchPath, useLocation } from 'react-router'
 import { api } from '../api'
-import type { ProjectSummary } from '../pages/Projects'
 import BottomBar from './BottomBar'
 import FeedTabs from './FeedTabs'
 import Sidebar from './Sidebar'
 import TopBar from './TopBar'
 
-export type ShellProject = ProjectSummary & { unread?: number }
+export type ShellProject = {
+  id: string
+  title: string
+  topic: string
+  visibility: 'public' | 'private'
+  source_count: number
+  unread?: number
+}
 export type ShellSource = { id: string; kind: 'rss' | 'item'; url: string; title: string | null }
 
 // Project colours come from the theme, picked by position (not stored).
@@ -52,8 +58,10 @@ export default function Shell({ userName, children }: { userName: string; childr
 
   const sources = detail && detail.id === activeId ? detail.sources.filter((s) => s.kind === 'rss') : []
 
+  // The project page has two columns on wide screens, so it gets more room than the feed.
+  const roomy = pathname === '/new' || matchPath('/p/:id/settings', pathname) !== null
   const page = (
-    <Box component="main" sx={{ maxWidth: 720, mx: 'auto', px: 2, py: 3, width: '100%', pb: wide ? 3 : 10 }}>
+    <Box component="main" sx={{ maxWidth: roomy ? 1000 : 720, mx: 'auto', px: 2, py: 3, width: '100%', pb: wide ? 3 : 10 }}>
       {children}
     </Box>
   )

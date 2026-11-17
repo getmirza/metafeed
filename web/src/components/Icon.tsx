@@ -3,6 +3,7 @@ import SvgIcon, { type SvgIconProps } from '@mui/material/SvgIcon'
 // A few line icons (24px grid), drawn inline so the app needs no icon package.
 const paths = {
   add: 'M12 5v14M5 12h14',
+  dots: 'M5 12h.01M12 12h.01M19 12h.01',
   check: 'M5 12.5l4.5 4.5L19 7.5',
   close: 'M6 6l12 12M18 6L6 18',
   ask: 'M4 5.5h16v10H9l-5 4v-14z',
