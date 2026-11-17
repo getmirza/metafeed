@@ -16,6 +16,8 @@ ENTRY_KEYS = {
     "origin",
     "reaction",
     "published_at",
+    "image",
+    "kind",
 }
 BODY = "FULL ARTICLE BODY MUST NOT LEAK"
 
@@ -221,3 +223,17 @@ def test_reaction_owner_only(db, two):
     assert db.project_sources.count_documents({"kind": "item"}) == 0
     db.projects.update_one({"_id": "p1"}, {"$set": {"visibility": "private"}})
     assert react(b, "add").status_code == 404
+
+
+def test_feed_returns_image_and_kind_and_old_entries_default(db, two):
+    a, _ = two
+    setup(db)
+    db.feed_entries.update_one(
+        {"cluster_id": "c2"},
+        {"$set": {"image_url": "https://news.example/p.jpg", "kind": "video"}},
+    )
+    entries = {e["story_id"]: e for e in a.get("/api/v1/projects/p1/feed").json()["entries"]}
+    assert entries["c2"]["image"] == "https://news.example/p.jpg"
+    assert entries["c2"]["kind"] == "video"
+    assert entries["c1"]["image"] is None  # old entry without the fields
+    assert entries["c1"]["kind"] == "article"

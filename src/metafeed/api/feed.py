@@ -52,6 +52,8 @@ def _entry_out(db: Database, entry: dict) -> dict:
         "origin": entry["origin"],
         "reaction": entry.get("reaction"),
         "published_at": fresh.isoformat() if fresh else None,
+        "image": entry.get("image_url"),
+        "kind": entry.get("kind") or "article",
     }
     if entry.get("original_title"):
         out["original_title"] = entry["original_title"]
