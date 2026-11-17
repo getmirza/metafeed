@@ -29,3 +29,8 @@ def finish_call(db: Database, call_id: ObjectId, cost: float) -> None:
 
 def cancel_call(db: Database, call_id: ObjectId) -> None:
     db.user_calls.delete_one({"_id": call_id})
+
+
+def calls_today(db: Database, user_id: str, day: str) -> int:
+    """Calls counted against the daily cap: ask, rewrite and assist share one count."""
+    return db.user_calls.count_documents({"user_id": user_id, "day": day})
