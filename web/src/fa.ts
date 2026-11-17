@@ -126,6 +126,21 @@ export const fa = {
     start: 'ساخت فید',
     timeout: 'ساخت فید بیش از حد طول کشید. کمی بعد دوباره سر بزنید.',
   },
+  me: {
+    saved: 'نگه‌داشته‌ها',
+    all: 'همه',
+    filter: 'پروژه',
+    more: 'بیشتر',
+    empty: 'هنوز چیزی نگه نداشته‌ای.',
+    emptyLink: 'رفتن به فید',
+    usage: (used: number, cap: number) =>
+      `دستیار: ${used.toLocaleString('fa-IR')} از ${cap.toLocaleString('fa-IR')} کار امروز`,
+    usageBar: 'مصرف امروز دستیار',
+    account: 'حساب',
+    mirzaAccount: 'حساب میرزا',
+    mirzaAccountHelp: 'همان حساب سایت و اپ‌های میرزا',
+    manage: 'مدیریت',
+  },
   notFound: {
     title: 'صفحه پیدا نشد',
     text: 'نشانی واردشده وجود ندارد.',
