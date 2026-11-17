@@ -9,10 +9,8 @@ import Shell from './components/Shell'
 import TopBar from './components/TopBar'
 import { fa } from './fa'
 import Feed from './pages/Feed'
-import NewProject from './pages/NewProject'
 import NotFound from './pages/NotFound'
-import ProjectSources from './pages/ProjectSources'
-import Projects from './pages/Projects'
+import Project from './pages/Project'
 import SignIn from './pages/SignIn'
 
 export type User = { id: string; name: string }
@@ -42,12 +40,12 @@ export default function App() {
     return (
       <Shell userName={user.name}>
         <Routes>
-          <Route path="/" element={<Projects />} />
-          <Route path="/new" element={<NewProject />} />
+          <Route path="/" element={<Soon />} />
+          <Route path="/new" element={<Project />} />
           <Route path="/me" element={<Soon />} />
           <Route path="/p/:id" element={<Feed />} />
           <Route path="/p/:id/s/:storyId" element={<Soon />} />
-          <Route path="/p/:id/settings" element={<ProjectSources />} />
+          <Route path="/p/:id/settings" element={<Project />} />
           <Route path="/p/:id/sources" element={<SourcesRedirect />} />
           <Route path="*" element={<NotFound />} />
         </Routes>
