@@ -37,6 +37,8 @@ export default function TopBar({ userName }: { userName?: string }) {
         </Box>
         {userName && (
           <Avatar
+            component={Link}
+            to="/me"
             title={userName}
             sx={{ width: 34, height: 34, fontSize: '0.95rem', fontWeight: 700, bgcolor: 'primary.lighter', color: 'primary.dark' }}
           >

@@ -17,6 +17,18 @@ export const fa = {
     open: 'باز کردن',
     manage: 'منابع و تنظیمات',
   },
+  shell: {
+    all: 'همه',
+    saved: 'نگه‌داشته‌ها',
+    projects: 'پروژه‌ها',
+    newProject: 'پروژهٔ تازه',
+    home: 'خانه',
+    me: 'من',
+    soon: 'به‌زودی',
+    sidebar: 'فهرست پروژه‌ها',
+    tabs: 'فیدها',
+    bottomBar: 'پیمایش اصلی',
+  },
   visibility: { public: 'عمومی', private: 'خصوصی' },
   newProject: {
     title: 'پروژهٔ تازه',
