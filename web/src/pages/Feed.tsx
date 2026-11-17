@@ -7,13 +7,17 @@ import Stack from '@mui/material/Stack'
 import Typography from '@mui/material/Typography'
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router'
+import useMediaQuery from '@mui/material/useMediaQuery'
 import { api } from '../api'
 import Icon from '../components/Icon'
 import RunStatus from '../components/RunStatus'
+import { WIDE } from '../components/Shell'
 import FeedRow, { type Entry } from '../components/FeedRow'
 import SourceCircles, { type CircleSource } from '../components/SourceCircles'
 import { fa } from '../fa'
+import { react, toggleLike } from '../storyActions'
 import { errorMessage } from '../useAction'
+import { Post } from './Post'
 
 type FeedData = { day: string; status: 'ready' | 'empty' | 'not_run'; entries: Entry[] }
 
@@ -51,6 +55,8 @@ function FeedPage({ id }: { id: string }) {
   const [error, setError] = useState<string | null>(null)
   const [reloads, setReloads] = useState(0)
   const [afterRun, setAfterRun] = useState(false)
+  const wide = useMediaQuery(WIDE)
+  const [selectedId, setSelectedId] = useState<string | null>(null)
 
   useEffect(() => {
     let live = true
@@ -100,6 +106,30 @@ function FeedPage({ id }: { id: string }) {
     setFeed((f) => f && { ...f, entries: f.entries.map((e) => (e.story_id === entry.story_id ? { ...e, ...entry } : e)) })
   }
 
+  const entries = feed?.status === 'ready' ? feed.entries : []
+  const selectedIndex = Math.max(0, entries.findIndex((e) => e.story_id === selectedId))
+  const selected = wide ? entries[selectedIndex] : undefined
+  const projectOf = (e: Entry) => (combined ? (e.projects?.[0]?.id ?? '') : id)
+
+  // J next, K previous, L like, S keep: only on the wide layout, and never while typing in a field.
+  useEffect(() => {
+    if (!wide || entries.length === 0) return
+    const onKey = (ev: KeyboardEvent) => {
+      if (ev.ctrlKey || ev.metaKey || ev.altKey) return
+      const t = ev.target as HTMLElement | null
+      if (t && (t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName))) return
+      const key = ev.key.toLowerCase()
+      const current = entries[selectedIndex]
+      if (key === 'j') setSelectedId(entries[Math.min(selectedIndex + 1, entries.length - 1)].story_id)
+      else if (key === 'k') setSelectedId(entries[Math.max(selectedIndex - 1, 0)].story_id)
+      else if (key === 'l') toggleLike(projectOf(current), current).then(replace, () => {})
+      else if (key === 's' && current.reaction !== 'add') react(projectOf(current), current, 'add').then(replace, () => {})
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [wide, entries, selectedIndex])
+
   const mine = loaded?.id === id ? loaded : null
   const title = combined ? fa.feed.combinedTitle : (mine?.title ?? '')
   const sources = mine?.sources ?? []
@@ -109,7 +139,8 @@ function FeedPage({ id }: { id: string }) {
   const shownDay = feed ? parseDay(feed.day) : null
 
   return (
-    <Stack spacing={2}>
+    <Box sx={wide && selected ? { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(420px, 520px)', gap: 4, alignItems: 'start' } : undefined}>
+    <Stack spacing={2} sx={{ minWidth: 0 }}>
       <Box>
         <Stack direction="row" sx={{ alignItems: 'flex-start', justifyContent: 'space-between', gap: 1.5 }}>
           <Box sx={{ minWidth: 0 }}>
@@ -172,10 +203,12 @@ function FeedPage({ id }: { id: string }) {
             {feed.entries.map((e) => (
               <FeedRow
                 key={e.story_id}
-                projectId={combined ? (e.projects?.[0]?.id ?? '') : id}
+                projectId={projectOf(e)}
                 entry={e}
                 showProject={combined}
                 onChange={replace}
+                selected={wide && e.story_id === selected?.story_id}
+                onOpen={wide ? () => setSelectedId(e.story_id) : undefined}
               />
             ))}
           </Box>
@@ -205,5 +238,23 @@ function FeedPage({ id }: { id: string }) {
         </Stack>
       )}
     </Stack>
+    {selected && (
+      <Box sx={{ position: 'sticky', top: 24, maxHeight: 'calc(100vh - 48px)', overflowY: 'auto', minWidth: 0 }}>
+        <Stack direction="row" sx={{ alignItems: 'center', gap: 2, pb: 1.5, color: 'text.secondary' }}>
+          <Typography variant="caption">{fa.post.position(selectedIndex + 1, entries.length)}</Typography>
+          <Box sx={{ flexGrow: 1 }} />
+          {(['next', 'previous', 'like', 'keep'] as const).map((k) => (
+            <Typography key={k} variant="caption">
+              <Box component="kbd" sx={{ px: 0.75, mx: 0.5, border: 1, borderColor: 'divider', borderRadius: '4px', fontFamily: 'inherit' }}>
+                {{ next: 'J', previous: 'K', like: 'L', keep: 'S' }[k]}
+              </Box>
+              {fa.post.keys[k]}
+            </Typography>
+          ))}
+        </Stack>
+        <Post key={selected.story_id} projectId={projectOf(selected)} storyId={selected.story_id} live={selected} onChange={replace} />
+      </Box>
+    )}
+    </Box>
   )
 }

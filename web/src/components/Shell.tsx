@@ -61,7 +61,7 @@ export default function Shell({ userName, children }: { userName: string; childr
   // The project page has two columns on wide screens, so it gets more room than the feed.
   const roomy = pathname === '/new' || matchPath('/p/:id/settings', pathname) !== null
   const page = (
-    <Box component="main" sx={{ maxWidth: roomy ? 1000 : 720, mx: 'auto', px: 2, py: 3, width: '100%', pb: wide ? 3 : 10 }}>
+    <Box component="main" sx={{ maxWidth: roomy ? 1000 : wide && onFeed ? 1240 : 720, mx: 'auto', px: 2, py: 3, width: '100%', pb: wide ? 3 : 10 }}>
       {children}
     </Box>
   )

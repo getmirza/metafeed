@@ -7,11 +7,8 @@ import AskBox from './AskBox'
 
 afterEach(() => vi.unstubAllGlobals())
 
-test('opens the question field from the ask link', async () => {
-  const user = userEvent.setup()
+test('shows the question field with the send button disabled', () => {
   render(<AskBox projectId="p1" storyId="s1" />)
-
-  await user.click(screen.getByRole('link', { name: fa.ask.open }))
 
   expect(screen.getByRole('textbox', { name: fa.ask.question })).toBeInTheDocument()
   expect(screen.getByRole('button', { name: fa.ask.send })).toBeDisabled()
@@ -28,7 +25,6 @@ test('sends one question and shows the answer with source links', async () => {
   })
   const user = userEvent.setup()
   render(<AskBox projectId="p1" storyId="s1" />)
-  await user.click(screen.getByRole('link', { name: fa.ask.open }))
   await user.type(screen.getByRole('textbox', { name: fa.ask.question }), 'پرسش آزمایشی')
 
   await user.click(screen.getByRole('button', { name: fa.ask.send }))
@@ -56,7 +52,6 @@ test('allows only one in-flight question per card', async () => {
   )
   const user = userEvent.setup()
   render(<AskBox projectId="p1" storyId="s1" />)
-  await user.click(screen.getByRole('link', { name: fa.ask.open }))
   await user.type(screen.getByRole('textbox', { name: fa.ask.question }), 'پرسش آزمایشی')
   const send = screen.getByRole('button', { name: fa.ask.send })
 
@@ -77,7 +72,6 @@ test('shows the Persian API error and permits retry', async () => {
   })
   const user = userEvent.setup()
   render(<AskBox projectId="p1" storyId="s1" />)
-  await user.click(screen.getByRole('link', { name: fa.ask.open }))
   await user.type(screen.getByRole('textbox', { name: fa.ask.question }), 'پرسش آزمایشی')
 
   await user.click(screen.getByRole('button', { name: fa.ask.send }))

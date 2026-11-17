@@ -60,7 +60,6 @@ afterEach(() => vi.unstubAllGlobals())
 test.each([
   ['/new', fa.projectPage.build],
   ['/me', fa.me.saved],
-  ['/p/p1/s/x1', fa.shell.soon],
   ['/nope', fa.notFound.title],
 ])('route %s renders its page', async (path, text) => {
   setWidth(390)

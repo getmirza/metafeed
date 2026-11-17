@@ -1,18 +1,14 @@
-import Alert from '@mui/material/Alert'
 import Avatar from '@mui/material/Avatar'
 import Box from '@mui/material/Box'
 import Chip from '@mui/material/Chip'
 import IconButton from '@mui/material/IconButton'
-import Menu from '@mui/material/Menu'
-import MenuItem from '@mui/material/MenuItem'
 import Stack from '@mui/material/Stack'
 import Typography from '@mui/material/Typography'
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
-import { api } from '../api'
 import { fa } from '../fa'
-import { useAction } from '../useAction'
 import Icon from './Icon'
+import StoryActions, { gradient } from './StoryActions'
 
 export type Entry = {
   story_id: string
@@ -46,7 +42,6 @@ export function when(value: string | null): string | null {
 }
 
 const WIDE = '@media (min-width:1100px)'
-const gradient = 'linear-gradient(135deg, #075DF0, #14C5E4, #13D8B8)'
 
 /** One story as a row: picture, source line, title, and four actions. The row opens the post page. */
 export default function FeedRow({
@@ -54,15 +49,18 @@ export default function FeedRow({
   entry,
   showProject,
   onChange,
+  selected,
+  onOpen,
 }: {
   projectId: string
   entry: Entry
   showProject: boolean
   onChange: (entry: Entry) => void
+  /** Wide feed: the row that fills the third column, and how a click selects a row instead of leaving the page. */
+  selected?: boolean
+  onOpen?: () => void
 }) {
   const navigate = useNavigate()
-  const action = useAction()
-  const [menu, setMenu] = useState<HTMLElement | null>(null)
   const [pictureFailed, setPictureFailed] = useState(false)
   const post = `/p/${projectId}/s/${entry.story_id}`
   const source = entry.links.find((l) => l.source)?.source ?? entry.links[0]?.title ?? ''
@@ -70,24 +68,18 @@ export default function FeedRow({
   const picture = entry.image?.startsWith('https://') && !pictureFailed ? entry.image : null
   const others = entry.links.length - 1
   const tag = showProject ? entry.projects?.map((p) => p.title).join('، ') : ''
-  const base = `/projects/${projectId}/stories/${entry.story_id}`
-
-  const call = (path: string, init: RequestInit) =>
-    action.run(async () => {
-      const updated = await api<Entry>(base + path, init)
-      onChange({ ...entry, ...updated })
-    })
-  const toggleLike = () => call('/like', { method: entry.liked ? 'DELETE' : 'PUT' })
-  const react = (kind: 'add' | 'reject') =>
-    call('/reaction', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind }) })
-
-  const stop = (e: React.SyntheticEvent) => e.stopPropagation()
-  const quiet = { color: 'text.secondary' }
+  const open = (e: React.MouseEvent) => {
+    e.stopPropagation()
+    if (onOpen) {
+      e.preventDefault()
+      onOpen()
+    }
+  }
 
   return (
     <Box
       component="article"
-      onClick={() => navigate(post)}
+      onClick={() => (onOpen ? onOpen() : navigate(post))}
       sx={{
         py: 2,
         borderBottom: 1,
@@ -95,6 +87,7 @@ export default function FeedRow({
         cursor: 'pointer',
         transition: 'opacity 150ms ease-out',
         opacity: entry.reaction === 'reject' ? 0.55 : 1,
+        bgcolor: selected ? 'action.hover' : undefined,
       }}
     >
       <Stack direction="row" sx={{ alignItems: 'center', gap: 1, mb: 1, minWidth: 0 }}>
@@ -136,7 +129,7 @@ export default function FeedRow({
             <Box
               component={Link}
               to={post}
-              onClick={stop}
+              onClick={open}
               sx={{ color: 'inherit', textDecoration: 'none', '&:hover': { textDecoration: 'underline' } }}
             >
               {entry.title}
@@ -193,54 +186,22 @@ export default function FeedRow({
         )}
       </Box>
 
-      <Stack direction="row" sx={{ alignItems: 'center', gap: 0.5, mt: 1 }} onClick={stop}>
-        <IconButton
-          aria-label={fa.feed.like}
-          aria-pressed={entry.liked ? 'true' : 'false'}
-          onClick={toggleLike}
-          disabled={action.busy}
-          sx={{ color: entry.liked ? 'error.main' : 'text.secondary' }}
-        >
-          <Icon name="heart" filled={entry.liked} />
-        </IconButton>
-        <IconButton
-          aria-label={fa.feed.keep}
-          aria-pressed={entry.reaction === 'add' ? 'true' : 'false'}
-          onClick={() => entry.reaction !== 'add' && react('add')}
-          disabled={action.busy}
-          sx={{ color: entry.reaction === 'add' ? 'primary.main' : 'text.secondary' }}
-        >
-          <Icon name="save" filled={entry.reaction === 'add'} />
-        </IconButton>
-        <IconButton aria-label={fa.feed.more} aria-haspopup="menu" onClick={(e) => setMenu(e.currentTarget)} sx={quiet}>
-          <Icon name="dots" />
-        </IconButton>
-        <Menu anchorEl={menu} open={menu !== null} onClose={() => setMenu(null)} onClick={stop}>
-          <MenuItem
-            disabled={action.busy || entry.reaction === 'reject'}
-            onClick={() => {
-              setMenu(null)
-              react('reject')
-            }}
+      <StoryActions
+        projectId={projectId}
+        entry={entry}
+        onChange={onChange}
+        assistant={
+          <IconButton
+            component={Link}
+            to={post}
+            onClick={open}
+            aria-label={fa.feed.assistant}
+            sx={{ width: 36, height: 36, color: '#fff', backgroundImage: gradient, '&:hover': { backgroundImage: gradient, opacity: 0.9 } }}
           >
-            {fa.feed.reject}
-          </MenuItem>
-        </Menu>
-        <Box sx={{ flexGrow: 1 }} />
-        <IconButton
-          component={Link}
-          to={post}
-          aria-label={fa.feed.assistant}
-          sx={{ width: 36, height: 36, color: '#fff', backgroundImage: gradient, '&:hover': { backgroundImage: gradient, opacity: 0.9 } }}
-        >
-          <Icon name="spark" sx={{ fontSize: 20 }} />
-        </IconButton>
-      </Stack>
-      {action.error && (
-        <Alert severity="error" sx={{ mt: 1 }} onClick={stop}>
-          {action.error}
-        </Alert>
-      )}
+            <Icon name="spark" sx={{ fontSize: 20 }} />
+          </IconButton>
+        }
+      />
     </Box>
   )
 }
