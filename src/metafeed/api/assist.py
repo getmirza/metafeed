@@ -140,7 +140,7 @@ def build_assist_router(current_user: Callable[..., CurrentUser], settings: Sett
             )
             if entry is None:
                 continue
-            out = _entry_out(db, entry)
+            out = _entry_out(db, entry, user.id)
             out["project"] = {"id": reaction["project_id"], "title": owned[reaction["project_id"]]}
             out["saved_at"] = _aware(reaction["updated_at"]).isoformat()
             entries.append(out)
