@@ -6,12 +6,13 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
-from fastapi import HTTPException, Request
+from fastapi import BackgroundTasks, HTTPException, Request
 from pymongo.database import Database
 from usso import APIHeaderConfig, AuthConfig
 from usso.integrations.fastapi import USSOAuthentication
 
 from metafeed.config import Settings
+from metafeed.library import LibrarySync, credentials
 from metafeed.projects import upsert_user
 
 
@@ -42,12 +43,15 @@ def unauthenticated() -> HTTPException:
 
 
 def make_current_user(
-    settings: Settings, db: Database, usso: Callable[[Request], object] | None = None
+    settings: Settings,
+    db: Database,
+    usso: Callable[[Request], object] | None = None,
+    library: LibrarySync | None = None,
 ) -> Callable[..., CurrentUser]:
     """Build the `current_user` dependency. `usso` can be replaced in tests."""
     usso_dep = usso if usso is not None else build_usso(settings)
 
-    def current_user(request: Request) -> CurrentUser:
+    def current_user(request: Request, background: BackgroundTasks) -> CurrentUser:
         usso_user = None if settings.auth_fake_user else usso_dep(request)
         if settings.auth_fake_user:
             user = CurrentUser(settings.auth_fake_user, settings.auth_fake_user)
@@ -59,6 +63,11 @@ def make_current_user(
         request.state.user_id = user.id
         if db.users.count_documents({"_id": user.id}, limit=1) == 0:
             upsert_user(db, user.id, user.name, datetime.now(UTC))
+        if library is not None and library.has_pending(user.id):
+            # the earlier change did not reach the library; this is the user's next sign-in
+            background.add_task(
+                library.flush, user.id, credentials(request), request.state.trace_id
+            )
         return user
 
     return current_user

@@ -106,18 +106,19 @@ docker compose -p metafeed-dev run --rm app sh -c 'ruff check --no-cache src tes
 | `METAFEED_FETCH_CATALOG` | `1` | Also fetch enabled catalog feeds (so outside suggestions exist) |
 | `METAFEED_DEDUPE_THRESHOLD` | `0.5` | MinHash Jaccard threshold for the same story |
 | `METAFEED_USER_CALLS_PER_DAY`, `METAFEED_USER_CALL_BUDGET_USD` | `30`, `0.01` | Per user and UTC day, the number of LLM calls in the assistant, ask and rewrite together; and the spend cap of one such call. `why` and stored answers cost no call. |
+| `METAFEED_LIBRARY_BASE_URL` | empty | Root of the Mirza toolkit API, for example `http://ai-toolkit-app-1:8000/api/ai/v1` inside Docker (network `traefik-net`) or `https://getmirza.ir/api/ai/v1` from outside. Empty turns the library sync off and Metafeed works alone. |
 | `METAFEED_USSO_BASE_URL` | `https://sso.getmirza.ir` | Mirza sign-in service; JWKS at `<base>/.well-known/jwks.json` |
 | `METAFEED_AUTH_FAKE_USER` | unset | Tests and local runs only: this id is the signed-in user. Refused when `METAFEED_ENV=production`. |
 | `METAFEED_ENV` | `development` | Set `production` on any shared address |
 
 ## Data
 
-`users`, `projects` (`user_id`, `title`, `topic`, `visibility`, `created`, cached `terms_cache`, and
+`users`, `projects` (`user_id`, `library_id` (the Mirza library of the project, set when the sync is on), `title`, `topic`, `visibility`, `created`, cached `terms_cache`, and
 `settings`: `outside_enabled` default true, `feed_cap` 3 to 15 with `METAFEED_FEED_CAP` as the
 default, `in_all_feed` default true; a missing key means the default),
 `project_sources` (`project_id`, `kind` rss|item, `url`, `source_id` or `item_id`,
 `added_from_item_id`), `reactions` (`user_id`, `project_id`, `cluster_id`, `item_id`, `kind`
-add|reject), `likes` (`user_id`, `project_id`, `cluster_id`, `title`, `at`; private, unique per
+add|reject; `library_source_id` is the saved link in the Mirza library), `library_outbox` (library changes not yet sent: `user_id`, `op` project|story|archive, `project_id`, `status` pending|failed, `attempts`, `last_error`; holds no token), `likes` (`user_id`, `project_id`, `cluster_id`, `title`, `at`; private, unique per
 user, project and story; taste for the judge, never a source), `seen` (`user_id`, `cluster_id`,
 `at`; set when a post is opened or a reaction is made), `assist_cache` (`_id` =
 `<story>:<action>`, `text`, `at`; the answer of the assistant actions `summary` and `notes`,
@@ -130,6 +131,17 @@ story; `outside`, `origin`, `reaction`), `shown` (first day each story reached a
 it never returns after that), `judge_usage` (judge calls per project and day), `llm_calls` (one per attempt: trace id, stage, project,
 story, model, tokens, cost, cost source, latency; never prompt text), `jobs` (per run: per-stage
 status, counts, errors, duration, calls, spend), `locks` (one run at a time).
+
+## Mirza library
+
+A project is a Mirza library. Creating a project makes a library with its title; renaming renames it;
+deleting archives it (links are never deleted). «نگه دار» saves the story's source link in the
+library (`client_ref` `metafeed-<project>-<story>`, so a repeat is safe); «نخواستم» after it removes
+that link. The RSS source list stays in Metafeed. The call uses the caller's own sign-in token (the
+`Authorization` bearer header, the `usso-access-token` cookie, or `x-api-key`); it is never stored or
+logged. The Metafeed write comes first; each library change is sent after the response, with a 5 s
+timeout. A failed change stays in `library_outbox` and is sent again on the same user's next signed-in
+request. Every sync writes a log line (`stage` library: user, project, operation, result).
 
 ## Source rules
 

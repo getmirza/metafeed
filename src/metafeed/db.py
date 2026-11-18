@@ -43,6 +43,7 @@ def ensure_indexes(db: Database) -> None:
     )
     db.seen.create_index([("user_id", ASCENDING), ("cluster_id", ASCENDING)], unique=True)
     db.shown.create_index([("project_id", ASCENDING), ("first_day", ASCENDING)])
+    db.library_outbox.create_index([("user_id", ASCENDING), ("status", ASCENDING)])
     db.llm_calls.create_index([("trace_id", ASCENDING)])
     db.jobs.create_index([("started_at", ASCENDING)])
     db.run_requests.create_index([("project_id", ASCENDING), ("created", ASCENDING)])
