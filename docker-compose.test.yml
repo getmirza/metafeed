@@ -30,6 +30,8 @@ services:
       METAFEED_LLM_PRICE_IN_PER_MTOK: ${METAFEED_LLM_PRICE_IN_PER_MTOK:-0}
       METAFEED_LLM_PRICE_OUT_PER_MTOK: ${METAFEED_LLM_PRICE_OUT_PER_MTOK:-0}
       METAFEED_RUN_BUDGET_USD: ${METAFEED_RUN_BUDGET_USD:-0.20}
+      # Empty turns the Mirza library sync off. In Docker: http://ai-toolkit-app-1:8000/api/ai/v1
+      METAFEED_LIBRARY_BASE_URL: ${METAFEED_LIBRARY_BASE_URL:-}
     healthcheck:
       test:
         [

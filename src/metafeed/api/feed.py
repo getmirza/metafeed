@@ -4,7 +4,7 @@ from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request
 from pymongo.database import Database
 
 from metafeed.api.auth import CurrentUser
@@ -252,7 +252,15 @@ def build_feed_router(current_user: Callable[..., CurrentUser]) -> APIRouter:
         return out
 
     @router.post("/projects/{project_id}/stories/{story_id}/reaction")
-    def react_to_story(project_id: str, story_id: str, body: ReactionBody, user: User, db: Db):
+    def react_to_story(
+        project_id: str,
+        story_id: str,
+        body: ReactionBody,
+        user: User,
+        db: Db,
+        request: Request,
+        background: BackgroundTasks,
+    ):
         _writable(db, user, project_id)
         entry = _shown_entry(db, project_id, story_id)  # only shown stories can be reacted to
         try:
@@ -263,6 +271,11 @@ def build_feed_router(current_user: Callable[..., CurrentUser]) -> APIRouter:
             {"project_id": project_id, "cluster_id": story_id}, {"$set": {"reaction": body.kind}}
         )
         mark_seen(db, user.id, story_id, datetime.now(UTC))
+        library = (
+            request.app.state.library
+        )  # every change bumps the entry: a send in flight re-runs
+        library.story_changed(user.id, project_id, story_id)
+        library.send_after_response(request, background, user.id)
         return _entry_out(db, db.feed_entries.find_one({"_id": entry["_id"]}), user.id)
 
     @router.put("/projects/{project_id}/stories/{story_id}/like")

@@ -7,7 +7,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Annotated
 from urllib.parse import urlsplit
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request
 from pymongo.database import Database
 from pymongo.errors import DuplicateKeyError
 
@@ -173,7 +173,9 @@ def build_projects_router(current_user: Callable[..., CurrentUser]) -> APIRouter
         ]
 
     @router.post("/projects", status_code=201)
-    def create_project(body: ProjectCreate, user: User, db: Db, request: Request) -> dict:
+    def create_project(
+        body: ProjectCreate, user: User, db: Db, request: Request, background: BackgroundTasks
+    ) -> dict:
         if db.projects.count_documents({"user_id": user.id}) >= MAX_PROJECTS:
             raise _fail(409, "too_many_projects")
         now = datetime.now(UTC)
@@ -186,6 +188,9 @@ def build_projects_router(current_user: Callable[..., CurrentUser]) -> APIRouter
             upsert_project(db, project_id, user.id, body.title, body.topic, now, body.visibility)
             if changes := _settings_changes(body):
                 db.projects.update_one({"_id": project_id}, {"$set": changes})
+            library = request.app.state.library
+            library.project_changed(user.id, project_id)
+            library.send_after_response(request, background, user.id)
             return _detail(db, db.projects.find_one({"_id": project_id}), _cap(request))
         raise _fail(500, "internal_error")
 
@@ -195,7 +200,12 @@ def build_projects_router(current_user: Callable[..., CurrentUser]) -> APIRouter
 
     @router.patch("/projects/{project_id}")
     def patch_project(
-        project_id: str, body: ProjectPatch, user: User, db: Db, request: Request
+        project_id: str,
+        body: ProjectPatch,
+        user: User,
+        db: Db,
+        request: Request,
+        background: BackgroundTasks,
     ) -> dict:
         project = _writable(db, user, project_id)
         changes = body.model_dump(exclude_none=True, exclude={"settings"})
@@ -205,12 +215,21 @@ def build_projects_router(current_user: Callable[..., CurrentUser]) -> APIRouter
         if "topic" in changes and changes["topic"] != project["topic"]:
             update["$unset"] = {"terms_cache": ""}
         db.projects.update_one({"_id": project_id}, update)
+        if "title" in changes and changes["title"] != project["title"]:
+            library = request.app.state.library
+            library.project_changed(user.id, project_id)
+            library.send_after_response(request, background, user.id)
         return _detail(db, db.projects.find_one({"_id": project_id}), _cap(request))
 
     @router.delete("/projects/{project_id}", status_code=204)
-    def delete_project_route(project_id: str, user: User, db: Db) -> None:
-        _writable(db, user, project_id)
+    def delete_project_route(
+        project_id: str, user: User, db: Db, request: Request, background: BackgroundTasks
+    ) -> None:
+        project = _writable(db, user, project_id)
         delete_project(db, project_id)
+        library = request.app.state.library  # the library is archived, never deleted
+        library.project_deleted(user.id, project_id, project.get("library_id"))
+        library.send_after_response(request, background, user.id)
 
     @router.post("/projects/{project_id}/sources", status_code=201)
     def create_source(project_id: str, body: SourceCreate, user: User, db: Db) -> dict:

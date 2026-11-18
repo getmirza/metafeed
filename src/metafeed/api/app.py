@@ -8,6 +8,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Annotated
 
+import httpx
 from fastapi import APIRouter, Depends, FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
@@ -26,6 +27,7 @@ from metafeed.api.rewrite import build_rewrite_router
 from metafeed.api.runs import build_runs_router
 from metafeed.config import Settings
 from metafeed.db import worker_heartbeat_age_s
+from metafeed.library import LibrarySync
 from metafeed.log import log_event
 
 MESSAGES = {
@@ -51,13 +53,17 @@ def error_response(status: int, code: str) -> JSONResponse:
 
 
 def create_app(
-    settings: Settings, db: Database, usso: Callable[[Request], object] | None = None
+    settings: Settings,
+    db: Database,
+    usso: Callable[[Request], object] | None = None,
+    library_transport: httpx.BaseTransport | None = None,
 ) -> FastAPI:
     settings.validate()
     app = FastAPI(title="metafeed", docs_url=None, redoc_url=None, openapi_url=None)
     app.state.settings = settings
     app.state.db = db
-    current_user = make_current_user(settings, db, usso)
+    app.state.library = LibrarySync(settings, db, library_transport)
+    current_user = make_current_user(settings, db, usso, app.state.library)
 
     @app.exception_handler(StarletteHTTPException)
     async def http_error(request: Request, exc: StarletteHTTPException) -> JSONResponse:
