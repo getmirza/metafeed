@@ -271,11 +271,11 @@ def build_feed_router(current_user: Callable[..., CurrentUser]) -> APIRouter:
             {"project_id": project_id, "cluster_id": story_id}, {"$set": {"reaction": body.kind}}
         )
         mark_seen(db, user.id, story_id, datetime.now(UTC))
-        saved = db.reactions.find_one({"_id": f"{project_id}:{story_id}"}) or {}
-        if body.kind == "add" or saved.get("library_source_id"):
-            library = request.app.state.library
-            library.story_changed(user.id, project_id, story_id)
-            library.send_after_response(request, background, user.id)
+        library = (
+            request.app.state.library
+        )  # every change bumps the entry: a send in flight re-runs
+        library.story_changed(user.id, project_id, story_id)
+        library.send_after_response(request, background, user.id)
         return _entry_out(db, db.feed_entries.find_one({"_id": entry["_id"]}), user.id)
 
     @router.put("/projects/{project_id}/stories/{story_id}/like")

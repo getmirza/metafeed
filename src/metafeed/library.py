@@ -10,17 +10,21 @@ authenticated request: the user's own sign-in token is the only credential and i
 
 from __future__ import annotations
 
+import uuid
 from datetime import UTC, datetime, timedelta
 
 import httpx
 from pymongo import ASCENDING
 from pymongo.database import Database
+from pymongo.errors import DuplicateKeyError
 
 from metafeed.config import Settings
 from metafeed.log import log_event
 
 TIMEOUT_S = 5.0
-LEASE = timedelta(seconds=30)
+LEASE = timedelta(seconds=60)  # one flush per user at a time
+BACKOFF_S = (60, 300, 1800)  # wait after the 1st, 2nd, later failures of one entry
+MAX_PASSES = 5
 COOKIE = "usso-access-token"  # the cookie USSOAuthentication reads
 PERMANENT = {
     400,
@@ -35,10 +39,11 @@ PERMANENT = {
 class LibraryError(Exception):
     """A library call failed. `status` is the HTTP status, or None for a network failure."""
 
-    def __init__(self, status: int | None, reason: str):
+    def __init__(self, status: int | None, reason: str, code: str | None = None):
         super().__init__(reason)
         self.status = status
         self.reason = reason
+        self.code = code  # the toolkit's `error_code`, for example library_not_found
 
 
 def credentials(request) -> dict[str, str] | None:
@@ -57,7 +62,11 @@ def credentials(request) -> dict[str, str] | None:
 class LibraryClient:
     def __init__(self, base_url: str, transport: httpx.BaseTransport | None = None):
         self._http = httpx.Client(
-            base_url=base_url.rstrip("/") + "/library", timeout=TIMEOUT_S, transport=transport
+            base_url=base_url.rstrip("/") + "/library",
+            timeout=TIMEOUT_S,
+            transport=transport,
+            trust_env=False,  # no proxy from the environment: the token goes only to the library
+            follow_redirects=False,  # and never to a redirect target
         )
 
     def _call(self, creds: dict, method: str, path: str, json: dict | None = None):
@@ -65,8 +74,12 @@ class LibraryClient:
             r = self._http.request(method, path, json=json, headers=creds)
         except httpx.HTTPError as exc:
             raise LibraryError(None, type(exc).__name__) from None
-        if r.status_code >= 400:
-            raise LibraryError(r.status_code, f"http_{r.status_code}")
+        if not r.is_success:  # redirects are not followed: they are a failure here
+            try:
+                code = r.json().get("error_code")
+            except (ValueError, AttributeError):
+                code = None
+            raise LibraryError(r.status_code, f"http_{r.status_code}", code)
         return r
 
     def create_library(self, creds: dict, name: str) -> str:
@@ -121,6 +134,7 @@ class LibrarySync:
                     "key": key,
                     "status": "pending",
                     "attempts": 0,
+                    "next_try_at": None,
                     **extra,
                 },
                 "$inc": {"rev": 1},
@@ -148,40 +162,60 @@ class LibrarySync:
         return (
             self.enabled
             and self.db.library_outbox.count_documents(
-                {"user_id": user_id, "status": "pending"}, limit=1
+                {"user_id": user_id, "status": "pending", **self._due()}, limit=1
             )
             > 0
         )
 
     # ---------- sending ----------
 
+    @staticmethod
+    def _due() -> dict:
+        return {"$or": [{"next_try_at": None}, {"next_try_at": {"$lte": datetime.now(UTC)}}]}
+
+    def _lease(self, user_id: str, owner: str) -> bool:
+        now = datetime.now(UTC)
+        leases = self.db.library_leases
+        got = leases.update_one(
+            {"_id": user_id, "$or": [{"until": {"$lt": now}}, {"owner": owner}]},
+            {"$set": {"until": now + LEASE, "owner": owner}},
+        )
+        if got.modified_count:
+            return True
+        try:
+            leases.insert_one({"_id": user_id, "until": now + LEASE, "owner": owner})
+        except DuplicateKeyError:
+            return False
+        return True
+
     def flush(self, user_id: str, creds: dict | None, trace_id: str | None = None) -> None:
-        """Send this user's pending entries with this user's own token. Never raises."""
+        """Send this user's due entries with this user's own token. Never raises.
+
+        One flush per user at a time: a second one returns at once, and the running one takes
+        up a change that arrived meanwhile (a newer `rev`) in its next pass.
+        """
         if not self.enabled or not creds:
             return
+        owner = uuid.uuid4().hex
         try:
-            entries = self.db.library_outbox.find({"user_id": user_id, "status": "pending"}).sort(
-                "created_at", ASCENDING
-            )
-            for entry in list(entries):
-                if not self._claim(entry["_id"]):
-                    continue
-                if not self._run(entry, creds, trace_id):
-                    break  # the token or the library is not usable now; keep the rest in order
+            if not self._lease(user_id, owner):
+                return
+            for _ in range(MAX_PASSES):
+                due = list(
+                    self.db.library_outbox.find(
+                        {"user_id": user_id, "status": "pending", **self._due()}
+                    ).sort("created_at", ASCENDING)
+                )
+                for entry in due:
+                    self._lease(user_id, owner)  # keep it while the work goes on
+                    if not self._run(entry, creds, trace_id):
+                        return  # the token or the library is not usable now
+                if not due:
+                    return
         except Exception as exc:  # a background task must not fail the caller's request
             log_event(trace_id, "library", "flush_error", user_id=user_id, error=type(exc).__name__)
-
-    def _claim(self, entry_id: str) -> bool:
-        now = datetime.now(UTC)
-        got = self.db.library_outbox.update_one(
-            {
-                "_id": entry_id,
-                "status": "pending",
-                "$or": [{"locked_until": None}, {"locked_until": {"$lt": now}}],
-            },
-            {"$set": {"locked_until": now + LEASE}},
-        )
-        return got.modified_count == 1
+        finally:
+            self.db.library_leases.delete_one({"_id": user_id, "owner": owner})
 
     def _run(self, entry: dict, creds: dict, trace_id: str | None) -> bool:
         """True to go on with the next entry."""
@@ -192,26 +226,28 @@ class LibrarySync:
             result = self._reconcile(entry, creds)
         except LibraryError as exc:
             permanent = exc.status in PERMANENT
+            attempts = entry.get("attempts", 0) + 1
+            wait = BACKOFF_S[min(attempts, len(BACKOFF_S)) - 1]
+            # only for the rev that was tried: a newer change keeps its own fresh state
             self.db.library_outbox.update_one(
-                {"_id": entry["_id"]},
+                {"_id": entry["_id"], "rev": entry["rev"]},
                 {
                     "$set": {
-                        "locked_until": None,
                         "last_error": exc.reason,
+                        "attempts": attempts,
                         "status": "failed" if permanent else "pending",
-                    },
-                    "$inc": {"attempts": 1},
+                        "next_try_at": datetime.now(UTC) + timedelta(seconds=wait),
+                    }
                 },
             )
             log_event(trace_id, "library", "sync", result="failed", error=exc.reason, **fields)
-            if exc.status == 404 and entry["op"] != "archive":
+            if exc.code == "library_not_found" and entry["op"] != "archive":
                 # the library is gone: the next try makes a new one
                 self.db.projects.update_one(
                     {"_id": entry["project_id"]}, {"$unset": {"library_id": ""}}
                 )
             return permanent  # a refusal is this entry's problem only; anything else may be ours
         self.db.library_outbox.delete_one({"_id": entry["_id"], "rev": entry["rev"]})
-        self.db.library_outbox.update_one({"_id": entry["_id"]}, {"$set": {"locked_until": None}})
         log_event(trace_id, "library", "sync", result=result, **fields)
         return True
 
@@ -236,7 +272,16 @@ class LibrarySync:
         if library_id := project.get("library_id"):
             return library_id
         library_id = self.client.create_library(creds, project["title"])
-        self.db.projects.update_one({"_id": project["_id"]}, {"$set": {"library_id": library_id}})
+        won = self.db.projects.update_one(
+            {"_id": project["_id"], "library_id": {"$exists": False}},
+            {"$set": {"library_id": library_id}},
+        )
+        if won.modified_count == 0:  # another writer set one first: keep theirs, archive ours
+            try:
+                self.client.patch_library(creds, library_id, archived=True)
+            except LibraryError:
+                pass
+            library_id = self.db.projects.find_one({"_id": project["_id"]}).get("library_id")
         project["library_id"] = library_id
         return library_id
 

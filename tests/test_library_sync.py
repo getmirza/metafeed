@@ -2,6 +2,7 @@
 
 import json
 import re
+from datetime import UTC, datetime, timedelta
 
 import httpx
 import pytest
@@ -25,6 +26,9 @@ class FakeLibrary:
         self.calls: list[tuple[str, str, str]] = []  # method, path, user
         self.down = False
         self.refuse_with: int | None = None
+        self.on_put = None  # called when a link is being saved, before it answers
+        self.on_create = None
+        self.put_status: tuple[int, dict] | None = None
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
         auth = request.headers.get("authorization", "")
@@ -39,19 +43,25 @@ class FakeLibrary:
             return httpx.Response(self.refuse_with)
         body = json.loads(request.content) if request.content else {}
         if request.method == "POST" and path == "/libraries":
+            if self.on_create:
+                self.on_create()
             lid = f"lib-{len(self.libraries) + 1}"
             self.libraries[lid] = {"name": body["name"], "archived": False, "owner": user}
             return httpx.Response(201, json={"id": lid, **self.libraries[lid]})
         if m := re.fullmatch(r"/libraries/([^/]+)", path):
             lib = self.libraries.get(m[1])
             if lib is None or lib["owner"] != user:
-                return httpx.Response(404)
+                return httpx.Response(404, json={"error_code": "library_not_found"})
             lib.update({k: v for k, v in body.items() if v is not None})
             return httpx.Response(200, json={"id": m[1], **lib})
         if m := re.fullmatch(r"/sources/by-ref/(.+)", path):
+            if self.on_put:
+                self.on_put()
+            if self.put_status:
+                return httpx.Response(self.put_status[0], json=self.put_status[1])
             lib = self.libraries.get(body["library_id"])
             if lib is None or lib["owner"] != user:
-                return httpx.Response(404)
+                return httpx.Response(404, json={"error_code": "library_not_found"})
             existing = next((i for i, s in self.sources.items() if s["ref"] == m[1]), None)
             sid = existing or f"src-{len(self.sources) + 1}"
             self.sources[sid] = {"ref": m[1], "owner": user, **body}
@@ -60,7 +70,7 @@ class FakeLibrary:
             if request.method == "DELETE":
                 src = self.sources.get(m[1])
                 if src is None or src["owner"] != user:
-                    return httpx.Response(404)
+                    return httpx.Response(404, json={"error_code": "source_not_found"})
                 del self.sources[m[1]]
                 return httpx.Response(204)
         return httpx.Response(404)
@@ -106,6 +116,10 @@ def new_project(a, title="پروژه آزمایشی"):
     r = a.post("/api/v1/projects", json={"title": title, "topic": TOPIC})
     assert r.status_code == 201
     return r.json()["id"]
+
+
+def make_due(db):
+    db.library_outbox.update_many({}, {"$set": {"next_try_at": datetime.now(UTC) - timedelta(1)}})
 
 
 def keep(a, kind="add", story="c1", pid="p1"):
@@ -204,6 +218,7 @@ def test_outbox_is_retried_on_the_next_request_of_the_same_user(db, lib, alice):
     lib.down = True
     keep(alice)
     lib.down = False
+    make_due(db)
     assert alice.get("/api/v1/me").status_code == 200
     assert db.library_outbox.count_documents({}) == 0
     assert lib.kept() == ["https://news.example/c1"]
@@ -214,6 +229,7 @@ def test_outbox_waits_without_a_token_and_other_users_cannot_flush_it(db, lib, a
     lib.down = True
     keep(alice)
     lib.down = False
+    make_due(db)
     client = alice.client
     As(client, "bob").get("/api/v1/me")  # another user's request
     As(client, "alice", token=False).get("/api/v1/me")  # no token: nothing to send with
@@ -296,3 +312,110 @@ def test_every_sync_is_logged_without_the_token(db, lib, alice, capsys):
         "saved",
     )
     assert "T-alice" not in out
+
+
+TOKEN = {"Authorization": "Bearer T-alice"}
+
+
+def test_one_flush_per_user_at_a_time(db, lib, alice):
+    setup(db)
+    sync = alice.client.app.state.library
+    lib.down = True
+    keep(alice)
+    lib.down, calls = False, len(lib.calls)
+    make_due(db)
+    db.library_leases.insert_one(
+        {"_id": "alice", "owner": "other", "until": datetime.now(UTC) + timedelta(seconds=60)}
+    )
+    sync.flush("alice", TOKEN)
+    assert len(lib.calls) == calls and db.library_outbox.count_documents({}) == 1
+    db.library_leases.update_one({}, {"$set": {"until": datetime.now(UTC) - timedelta(1)}})
+    sync.flush("alice", TOKEN)  # an expired lease is taken over
+    assert len(lib.sources) == 1 and db.library_leases.count_documents({}) == 0
+
+
+def test_a_library_id_set_meanwhile_wins_and_ours_is_archived(db, lib, alice):
+    setup(db)
+    lib.libraries["mine"] = {"name": "x", "archived": False, "owner": "alice"}
+    lib.on_create = lambda: db.projects.update_one({"_id": "p1"}, {"$set": {"library_id": "mine"}})
+    keep(alice)
+    assert db.projects.find_one({"_id": "p1"})["library_id"] == "mine"
+    assert lib.libraries["lib-2"]["archived"] is True
+
+
+def test_quick_reject_while_the_link_is_being_sent_removes_it(db, lib, alice):
+    setup(db)
+    state = {"done": False}
+
+    def once():
+        if not state["done"]:
+            state["done"] = True
+            keep(alice, "reject")
+
+    lib.on_put = once
+    keep(alice)
+    assert lib.sources == {}
+    assert db.library_outbox.count_documents({}) == 0
+
+
+def test_a_stale_failure_does_not_mark_a_newer_change_failed(db, lib, alice):
+    setup(db)
+    sync = alice.client.app.state.library
+    lib.put_status = (422, {"error_code": "bad"})
+    lib.on_put = lambda: sync.story_changed("alice", "p1", "c1")  # a newer change arrives
+    keep(alice)
+    row = db.library_outbox.find_one()
+    assert (row["status"], row["attempts"], row["next_try_at"]) == ("pending", 0, None)
+
+
+def test_a_down_library_is_not_called_again_until_the_backoff_ends(db, lib, alice):
+    setup(db)
+    lib.down = True
+    keep(alice)
+    row = db.library_outbox.find_one()
+    assert row["next_try_at"].replace(tzinfo=UTC) > datetime.now(UTC) + timedelta(seconds=30)
+    calls = len(lib.calls)
+    alice.get("/api/v1/me")
+    assert len(lib.calls) == calls  # no 5 s wait for this request
+    for want in (300, 1800, 1800):  # the wait grows, then stays at its cap
+        db.library_outbox.update_one({}, {"$set": {"next_try_at": datetime.now(UTC)}})
+        alice.get("/api/v1/me")
+        row = db.library_outbox.find_one()
+        wait = (row["next_try_at"].replace(tzinfo=UTC) - datetime.now(UTC)).total_seconds()
+        assert want - 5 < wait <= want
+    lib.down = False
+    make_due(db)
+    alice.get("/api/v1/me")
+    assert len(lib.sources) == 1
+
+
+def test_only_library_not_found_forgets_the_library(db, lib, alice):
+    setup(db)
+    keep(alice)
+    lib.put_status = (404, {"error_code": "source_not_found"})
+    keep(alice)  # a 404 of another kind
+    assert db.projects.find_one({"_id": "p1"})["library_id"] == "lib-1"
+    lib.put_status = None
+    lib.libraries.clear()  # the library itself is gone
+    keep(alice)
+    assert "library_id" not in db.projects.find_one({"_id": "p1"})
+    make_due(db)
+    alice.get("/api/v1/me")
+    assert db.projects.find_one({"_id": "p1"})["library_id"] == "lib-1"
+    assert len(lib.sources) == 1
+
+
+def test_the_client_neither_uses_a_proxy_nor_follows_a_redirect(db, lib):
+    from metafeed.library import LibraryClient, LibraryError
+
+    seen = []
+
+    def handler(request):
+        seen.append(str(request.url))
+        return httpx.Response(307, headers={"location": "http://evil.test/steal"})
+
+    client = LibraryClient(BASE, httpx.MockTransport(handler))
+    assert client._http.trust_env is False and client._http.follow_redirects is False
+    with pytest.raises(LibraryError):
+        client.create_library(TOKEN, "x")
+    assert seen == [f"{BASE}/library/libraries"]

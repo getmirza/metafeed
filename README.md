@@ -118,7 +118,7 @@ docker compose -p metafeed-dev run --rm app sh -c 'ruff check --no-cache src tes
 default, `in_all_feed` default true; a missing key means the default),
 `project_sources` (`project_id`, `kind` rss|item, `url`, `source_id` or `item_id`,
 `added_from_item_id`), `reactions` (`user_id`, `project_id`, `cluster_id`, `item_id`, `kind`
-add|reject; `library_source_id` is the saved link in the Mirza library), `library_outbox` (library changes not yet sent: `user_id`, `op` project|story|archive, `project_id`, `status` pending|failed, `attempts`, `last_error`; holds no token), `likes` (`user_id`, `project_id`, `cluster_id`, `title`, `at`; private, unique per
+add|reject; `library_source_id` is the saved link in the Mirza library), `library_outbox` (library changes not yet sent: `user_id`, `op` project|story|archive, `project_id`, `status` pending|failed, `rev`, `attempts`, `next_try_at` (waits 1 min, 5 min, then 30 min after failures), `last_error`; holds no token), `library_leases` (one flush per user at a time), `likes` (`user_id`, `project_id`, `cluster_id`, `title`, `at`; private, unique per
 user, project and story; taste for the judge, never a source), `seen` (`user_id`, `cluster_id`,
 `at`; set when a post is opened or a reaction is made), `assist_cache` (`_id` =
 `<story>:<action>`, `text`, `at`; the answer of the assistant actions `summary` and `notes`,
